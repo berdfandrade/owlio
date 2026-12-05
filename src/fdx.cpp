@@ -107,7 +107,19 @@ std::string writeFdx(const Document& doc) {
               << "</Text></Paragraph>\n";
             o << "        </Summary>\n      </SceneProperties>\n";
         }
-        o << "      <Text>" << xmlEscape(u32ToUtf8(p.text)) << "</Text>\n";
+        // Um <Text> por trecho de mesma ênfase, com o atributo Style do Final Draft.
+        if (p.text.empty()) o << "      <Text></Text>\n";
+        for (size_t a = 0; a < p.text.size();) {
+            const unsigned char st = p.styleAt(static_cast<int>(a));
+            size_t b = a + 1;
+            while (b < p.text.size() && p.styleAt(static_cast<int>(b)) == st) ++b;
+            o << "      <Text";
+            if (st == (kBold | kItalic)) o << " Style=\"Bold+Italic\"";
+            else if (st == kBold) o << " Style=\"Bold\"";
+            else if (st == kItalic) o << " Style=\"Italic\"";
+            o << ">" << xmlEscape(u32ToUtf8(p.text.substr(a, b - a))) << "</Text>\n";
+            a = b;
+        }
         o << "    </Paragraph>\n";
         if (sides[i] == 2 && (i + 1 == n || sides[i + 1] != 2))
             o << "      </DualDialogue>\n    </Paragraph>\n";
@@ -211,7 +223,6 @@ Document parseFdx(const std::string& xml) {
         close = std::max(close, bodyStart);  // XML quebrado: nunca um trecho de tamanho negativo
         std::string body = xml.substr(bodyStart, close - bodyStart);
         para.synopsis = utf8ToU32(summary);
-        std::string text;
         size_t t = 0;
         while ((t = body.find("<Text", t)) != std::string::npos) {
             size_t te = body.find('>', t);
@@ -219,10 +230,14 @@ Document parseFdx(const std::string& xml) {
             if (body[te - 1] == '/') { t = te + 1; continue; }
             size_t tc = body.find("</Text>", te);
             if (tc == std::string::npos) break;
-            text += xmlUnescape(body.substr(te + 1, tc - te - 1));
+            // Style="Bold+Italic+Underline": vale o negrito e o itálico.
+            const std::string styleAttr = attribute(body.substr(t, te - t + 1), "Style");
+            unsigned char st = kPlain;
+            if (styleAttr.find("Bold") != std::string::npos) st |= kBold;
+            if (styleAttr.find("Italic") != std::string::npos) st |= kItalic;
+            para.insert(static_cast<int>(para.text.size()), utf8ToU32(xmlUnescape(body.substr(te + 1, tc - te - 1))), st);
             t = tc + 7;
         }
-        para.text = utf8ToU32(text);
         if (inDual && para.type == Element::Character) para.dual = ++dualCues >= 2;
         doc.paragraphs.push_back(para);
         pos = close + 12;

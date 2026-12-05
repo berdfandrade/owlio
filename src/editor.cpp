@@ -143,7 +143,7 @@ int Editor::setCharacter(const std::u32string& oldName, const CharacterInfo& in)
             const std::u32string t = trim(p.text);
             if (stripExtension(toUpper(t)) != oldName) continue;
             const size_t paren = t.find(U'(');
-            p.text = paren == std::u32string::npos ? info.name : info.name + U" " + t.substr(paren);
+            p.setText(paren == std::u32string::npos ? info.name : info.name + U" " + t.substr(paren));
             ++renamed;
         }
         CharacterInfo gone;
@@ -376,6 +376,7 @@ void Editor::restore(Snapshot&& s) {
     cursor_ = s.cursor;
     anchor_ = s.anchor;
     lastKind_ = EditKind::None;
+    typingStyle_ = -1;
     changed();
 }
 
@@ -394,6 +395,8 @@ void Editor::beginEdit(EditKind kind) {
 
 void Editor::changed() {
     doc_.ensureNotEmpty();
+    for (Paragraph& p : doc_.paragraphs)  // rede de segurança: a ênfase nunca fica desalinhada do texto
+        if (!p.style.empty() && p.style.size() != p.text.size()) p.normalize();
     clampCursor();
     layoutDirty_ = true;
     modified_ = true;
@@ -437,6 +440,7 @@ void Editor::moveTo(Pos p, bool select, bool keepColumn) {
     clampCursor();
     if (!keepColumn) preferredCol_ = -1;
     lastKind_ = EditKind::None;
+    typingStyle_ = -1;
 }
 
 void Editor::setCursor(Pos p, bool select) { moveTo(p, select); }
@@ -446,6 +450,7 @@ void Editor::selectAll() {
     int last = static_cast<int>(doc_.paragraphs.size()) - 1;
     cursor_ = {last, static_cast<int>(doc_.paragraphs[last].text.size())};
     lastKind_ = EditKind::None;
+    typingStyle_ = -1;
 }
 
 void Editor::selectWordAt(Pos p) {
@@ -458,6 +463,7 @@ void Editor::selectWordAt(Pos p) {
     anchor_ = {p.para, a};
     cursor_ = {p.para, b};
     lastKind_ = EditKind::None;
+    typingStyle_ = -1;
 }
 
 int Editor::lineOf(Pos p) const {
@@ -579,10 +585,10 @@ void Editor::deleteSelection() {
     auto [a, b] = selection();
     auto& pa = doc_.paragraphs[a.para];
     if (a.para == b.para) {
-        pa.text.erase(a.off, b.off - a.off);
+        pa.erase(a.off, b.off - a.off);
     } else {
-        std::u32string tail = doc_.paragraphs[b.para].text.substr(b.off);
-        pa.text = pa.text.substr(0, a.off) + tail;
+        pa.erase(a.off);
+        pa.append(doc_.paragraphs[b.para], b.off);
         doc_.paragraphs.erase(doc_.paragraphs.begin() + a.para + 1,
                               doc_.paragraphs.begin() + b.para + 1);
     }
@@ -606,8 +612,9 @@ void Editor::insertText(const std::u32string& in) {
         return;
     }
     beginEdit(EditKind::Typing);
+    const unsigned char st = currentStyle();
     deleteSelection();
-    cur().text.insert(cursor_.off, s);
+    cur().insert(cursor_.off, s, st);
     cursor_.off += static_cast<int>(s.size());
     anchor_ = cursor_;
     preferredCol_ = -1;
@@ -622,7 +629,7 @@ void Editor::enter() {
 
     if (isEmptyish(p)) {
         // Enter num elemento vazio troca o tipo (sem criar linhas em branco).
-        p.text.clear();
+        p.setText(U"");
         p.type = p.type == Element::Action ? Element::SceneHeading : Element::Action;
         cursor_.off = 0;
         anchor_ = cursor_;
@@ -650,10 +657,10 @@ void Editor::enter() {
         insertParagraph(cursor_.para, p.type, U"");
         cursor_ = {cursor_.para + 1, 0};
     } else {
-        std::u32string tail = p.text.substr(cursor_.off);
-        p.text.erase(cursor_.off);
-        Element t = p.type;
-        insertParagraph(cursor_.para + 1, t, tail);
+        Paragraph tail{p.type, U""};
+        tail.append(p, cursor_.off);
+        p.erase(cursor_.off);
+        doc_.paragraphs.insert(doc_.paragraphs.begin() + cursor_.para + 1, std::move(tail));
         cursor_ = {cursor_.para + 1, 0};
     }
     anchor_ = cursor_;
@@ -691,20 +698,33 @@ void Editor::setElement(Element e) {
     Paragraph& p = cur();
     if (p.type == e) return;
     beginEdit(EditKind::Other);
+    // Tira os espaços das pontas sem perder a ênfase do resto.
+    auto trimEnds = [](Paragraph& q) {
+        int end = static_cast<int>(q.text.size());
+        while (end > 0 && isSpace(q.text[end - 1])) --end;
+        q.erase(end);
+        int start = 0;
+        while (start < end && isSpace(q.text[start])) ++start;
+        q.erase(0, start);
+    };
     if (p.type == Element::Parenthetical) {
         std::u32string t = trim(p.text);
         if (t.size() >= 2 && t.front() == U'(' && t.back() == U')') {
-            p.text = t.substr(1, t.size() - 2);
+            trimEnds(p);
+            p.erase(static_cast<int>(p.text.size()) - 1);
+            p.erase(0, 1);
             cursor_.off = std::max(0, cursor_.off - 1);
         }
     }
     if (e == Element::Parenthetical) {
         std::u32string t = trim(p.text);
         if (t.empty()) {
-            p.text = U"()";
+            p.setText(U"()");
             cursor_.off = 1;
         } else if (t.front() != U'(') {
-            p.text = U"(" + t + U")";
+            trimEnds(p);
+            p.insert(0, U"(");
+            p.insert(static_cast<int>(p.text.size()), U")");
             cursor_.off = std::min<int>(cursor_.off + 1, static_cast<int>(p.text.size()) - 1);
         }
     }
@@ -724,7 +744,7 @@ void Editor::backspace(bool word) {
     if (cursor_.off > 0) {
         beginEdit(EditKind::Deleting);
         if (p.type == Element::Parenthetical && p.text == U"()") {
-            p.text.clear();
+            p.setText(U"");
             cursor_.off = 0;
         } else {
             int from = cursor_.off - 1;
@@ -733,7 +753,7 @@ void Editor::backspace(bool word) {
                 while (from > 0 && !isWordChar(p.text[from - 1])) --from;
                 while (from > 0 && isWordChar(p.text[from - 1])) --from;
             }
-            p.text.erase(from, cursor_.off - from);
+            p.erase(from, cursor_.off - from);
             cursor_.off = from;
         }
         anchor_ = cursor_;
@@ -753,7 +773,7 @@ void Editor::backspace(bool word) {
         cursor_.off = 0;
     } else {
         int at = static_cast<int>(prev.text.size());
-        prev.text += p.text;
+        prev.append(p);
         doc_.paragraphs.erase(doc_.paragraphs.begin() + cursor_.para);
         --cursor_.para;
         cursor_.off = at;
@@ -779,7 +799,7 @@ void Editor::deleteForward(bool word) {
             while (to < len && isWordChar(p.text[to])) ++to;
             while (to < len && !isWordChar(p.text[to])) ++to;
         }
-        p.text.erase(cursor_.off, to - cursor_.off);
+        p.erase(cursor_.off, to - cursor_.off);
         changed();
         return;
     }
@@ -789,7 +809,7 @@ void Editor::deleteForward(bool word) {
         doc_.paragraphs.erase(doc_.paragraphs.begin() + cursor_.para);
         cursor_.off = 0;
     } else {
-        p.text += doc_.paragraphs[cursor_.para + 1].text;
+        p.append(doc_.paragraphs[cursor_.para + 1]);
         doc_.paragraphs.erase(doc_.paragraphs.begin() + cursor_.para + 1);
     }
     anchor_ = cursor_;
@@ -804,8 +824,8 @@ std::string Editor::copySelection() const {
     Document part;
     for (int i = a.para; i <= b.para; ++i) {
         Paragraph p = doc_.paragraphs[i];
-        if (i == b.para) p.text = p.text.substr(0, b.off);
-        if (i == a.para) p.text = p.text.substr(a.off);
+        if (i == b.para) p.erase(b.off);
+        if (i == a.para) p.erase(0, a.off);
         part.paragraphs.push_back(p);
     }
     std::string s = writeFountain(part, false);
@@ -825,18 +845,54 @@ void Editor::paste(const std::string& utf8) {
     beginEdit(EditKind::Other);
     deleteSelection();
     Paragraph& p = cur();
-    std::u32string tail = p.text.substr(cursor_.off);
-    p.text.erase(cursor_.off);
+    Paragraph tail{p.type, U""};
+    tail.append(p, cursor_.off);
+    p.erase(cursor_.off);
     if (trim(p.text).empty()) p.type = frag.paragraphs[0].type;
-    p.text += frag.paragraphs[0].text;
+    p.append(frag.paragraphs[0]);
     // Os demais parágrafos entram de uma vez (inseri-los um a um no meio do vetor era quadrático).
     doc_.paragraphs.insert(doc_.paragraphs.begin() + cursor_.para + 1, frag.paragraphs.begin() + 1,
                            frag.paragraphs.end());
     const int idx = cursor_.para + static_cast<int>(frag.paragraphs.size()) - 1;
     Paragraph& last = doc_.paragraphs[idx];
     cursor_ = {idx, static_cast<int>(last.text.size())};
-    last.text += tail;
+    last.append(tail);
     anchor_ = cursor_;
+    changed();
+}
+
+unsigned char Editor::currentStyle() const {
+    if (typingStyle_ >= 0) return static_cast<unsigned char>(typingStyle_);
+    const Pos a = hasSelection() ? selection().first : cursor_;
+    const Paragraph& p = doc_.paragraphs[a.para];
+    if (hasSelection()) return p.styleAt(a.off);
+    // Digitando: continua a ênfase da letra de antes (no começo do parágrafo, a da seguinte).
+    return p.styleAt(a.off > 0 ? a.off - 1 : 0);
+}
+
+void Editor::toggleStyle(TextStyle flag) {
+    if (!hasSelection()) {
+        typingStyle_ = currentStyle() ^ flag;
+        return;
+    }
+    auto [a, b] = selection();
+    // Liga, a menos que todas as letras (fora os espaços) já tenham a ênfase.
+    bool all = true, any = false;
+    for (int i = a.para; i <= b.para && all; ++i) {
+        const Paragraph& p = doc_.paragraphs[i];
+        const int from = i == a.para ? a.off : 0, to = i == b.para ? b.off : static_cast<int>(p.text.size());
+        for (int k = from; k < to; ++k) {
+            if (isSpace(p.text[k])) continue;
+            any = true;
+            if (!(p.styleAt(k) & flag)) { all = false; break; }
+        }
+    }
+    const bool on = !(all && any);
+    beginEdit(EditKind::Other);
+    for (int i = a.para; i <= b.para; ++i) {
+        Paragraph& p = doc_.paragraphs[i];
+        p.setStyle(i == a.para ? a.off : 0, i == b.para ? b.off : static_cast<int>(p.text.size()), flag, on);
+    }
     changed();
 }
 
@@ -928,8 +984,9 @@ bool Editor::acceptSuggestion() {
     std::u32string s = suggestion();
     if (s.empty()) return false;
     beginEdit(EditKind::Other);
-    cur().text += s;
-    cursor_.off = static_cast<int>(cur().text.size());
+    Paragraph& p = cur();
+    p.insert(static_cast<int>(p.text.size()), s, p.styleAt(static_cast<int>(p.text.size()) - 1));
+    cursor_.off = static_cast<int>(p.text.size());
     anchor_ = cursor_;
     changed();
     return true;
@@ -999,7 +1056,7 @@ bool Editor::replaceCurrent(const std::u32string& q, const std::u32string& rep) 
         if (a.para == b.para && b.off - a.off == static_cast<int>(q.size()) &&
             findNoCase(doc_.paragraphs[a.para].text, q, a.off) == a.off) {
             beginEdit(EditKind::Other);
-            doc_.paragraphs[a.para].text.replace(a.off, q.size(), rep);
+            doc_.paragraphs[a.para].replace(a.off, static_cast<int>(q.size()), rep);
             cursor_ = anchor_ = {a.para, a.off + static_cast<int>(rep.size())};
             changed();
         }
@@ -1015,7 +1072,7 @@ int Editor::replaceAll(const std::u32string& q, const std::u32string& rep) {
         int i = 0;
         while ((i = findNoCase(p.text, q, i)) >= 0) {
             if (!began) { beginEdit(EditKind::Other); began = true; }
-            p.text.replace(i, q.size(), rep);
+            p.replace(i, static_cast<int>(q.size()), rep);
             i += static_cast<int>(rep.size());
             ++count;
         }
@@ -1031,12 +1088,12 @@ int Editor::applyFixes(std::vector<TextFix> fixes) {
     int count = 0;
     for (const TextFix& f : fixes) {
         if (f.para < 0 || f.para >= static_cast<int>(doc_.paragraphs.size())) continue;
-        std::u32string& text = doc_.paragraphs[f.para].text;
-        if (f.start < 0 || f.len <= 0 || f.start + f.len > static_cast<int>(text.size()) ||
-            text.compare(f.start, f.len, f.expected) != 0)
+        Paragraph& p = doc_.paragraphs[f.para];
+        if (f.start < 0 || f.len <= 0 || f.start + f.len > static_cast<int>(p.text.size()) ||
+            p.text.compare(f.start, f.len, f.expected) != 0)
             continue;
         if (count++ == 0) beginEdit(EditKind::Other);
-        text.replace(f.start, f.len, f.replacement);
+        p.replace(f.start, f.len, f.replacement);
     }
     if (count) changed();
     return count;

@@ -637,6 +637,107 @@ static void testMalformedInput() {
     CHECK(toUpper(char32_t(0x1F600)) == 0x1F600 && toLower(char32_t(0x1D400)) == 0x1D400);
 }
 
+// Negrito e itálico: guardados por letra, mantidos nas edições, no Fountain e no FDX.
+static void testEmphasis() {
+    auto styles = [](const Paragraph& p) {
+        std::string out;
+        for (size_t i = 0; i < p.text.size(); ++i) out += char('0' + p.styleAt(static_cast<int>(i)));
+        return out;
+    };
+
+    // O parágrafo mantém texto e ênfase alinhados.
+    Paragraph p{Element::Action, U"ab"};
+    p.insert(1, U"XY", kBold);
+    CHECK(p.text == U"aXYb" && styles(p) == "0110");
+    p.erase(0, 2);
+    CHECK(p.text == U"Yb" && styles(p) == "10");
+    p.replace(0, 1, U"ZZZ");  // o texto novo herda a ênfase do trocado
+    CHECK(p.text == U"ZZZb" && styles(p) == "1110");
+    p.setStyle(0, 4, kBold, false);
+    CHECK(p.style.empty() && !p.styled());
+
+    // Editor: Ctrl+B na seleção liga; de novo, desliga; um passo de desfazer cada.
+    Editor e;
+    e.setDocument(parseFountain("INT. CASA - DIA\n\nAna entra devagar.\n"));
+    e.setCursor({1, 4});
+    e.setCursor({1, 10}, true);  // "entra "
+    e.toggleStyle(kBold);
+    CHECK(styles(e.doc().paragraphs[1]) == "000011111100000000");
+    CHECK(e.currentStyle() == kBold);
+    e.toggleStyle(kBold);
+    CHECK(e.doc().paragraphs[1].style.empty());
+    e.undo();
+    CHECK(e.doc().paragraphs[1].styleAt(4) == kBold);
+
+    // Sem seleção: vale para o que for digitado, e continua enquanto se digita.
+    e.setCursor({1, 3});
+    e.toggleStyle(kItalic);
+    e.insertText(U" já");
+    CHECK(e.doc().paragraphs[1].text == U"Ana já entra devagar.");
+    CHECK(styles(e.doc().paragraphs[1]) == "000222011111100000000");
+    // Digitar logo depois de um trecho com ênfase continua com ela; mover o cursor desfaz a escolha.
+    e.insertText(U"!");
+    CHECK(e.doc().paragraphs[1].styleAt(6) == kItalic);
+    e.setCursor({1, 0});
+    CHECK(e.currentStyle() == kPlain);
+
+    // Enter divide o parágrafo e a ênfase vai junto; Backspace no começo junta de novo.
+    e.setDocument(parseFountain("INT. CASA - DIA\n\nAna **entra** devagar.\n"));
+    CHECK(e.doc().paragraphs[1].text == U"Ana entra devagar.");
+    e.setCursor({1, 6});
+    e.enter();
+    CHECK(e.doc().paragraphs[1].text == U"Ana en" && styles(e.doc().paragraphs[2]) == "111000000000");
+    e.backspace(false);
+    CHECK(e.doc().paragraphs[1].text == U"Ana entra devagar." && styles(e.doc().paragraphs[1]) == "000011111000000000");
+    // Colar várias linhas e corrigir ortografia não perdem a ênfase.
+    e.setCursor({1, 4});
+    e.setCursor({1, 9}, true);
+    const std::string copied = e.copySelection();
+    CHECK(copied == "entra");
+    CHECK(e.applyFixes({{1, 4, 5, U"entra", U"sai"}}) == 1);
+    CHECK(e.doc().paragraphs[1].text == U"Ana sai devagar." && styles(e.doc().paragraphs[1]) == "0000111000000000");
+
+    // Fountain: *itálico*, **negrito**, ***os dois***, e de volta igual.
+    const char* src = "INT. CASA - DIA\n\nAna *olha* e **grita** muito ***alto***.\n\nANA\n(*baixinho*)\nVem **cá**.\n";
+    Document d = parseFountain(src);
+    CHECK(d.paragraphs[1].text == U"Ana olha e grita muito alto.");
+    CHECK(styles(d.paragraphs[1]) == "0000222200011111000000033330");
+    CHECK(d.paragraphs[3].type == Element::Parenthetical && d.paragraphs[3].text == U"(baixinho)");
+    CHECK(d.paragraphs[3].styleAt(0) == kPlain && d.paragraphs[3].styleAt(1) == kItalic);
+    const Document back = parseFountain(writeFountain(d));
+    CHECK(back.paragraphs.size() == d.paragraphs.size());
+    for (size_t i = 0; i < d.paragraphs.size() && i < back.paragraphs.size(); ++i)
+        CHECK(back.paragraphs[i].text == d.paragraphs[i].text && back.paragraphs[i].style == d.paragraphs[i].style &&
+              back.paragraphs[i].type == d.paragraphs[i].type);
+
+    // Asteriscos que não fecham são texto; um asterisco de verdade num trecho com ênfase ganha "\".
+    Document lit = parseFountain("INT. CASA - DIA\n\n5 * 3 = 15, e **sem fim.\n\nUm \\* escapado.\n");
+    CHECK(lit.paragraphs[1].text == U"5 * 3 = 15, e **sem fim." && lit.paragraphs[1].style.empty());
+    CHECK(lit.paragraphs[2].text == U"Um * escapado.");
+    CHECK(writeFountain(lit).find("5 * 3 = 15, e **sem fim.") != std::string::npos);  // sem "\" à toa
+    Document star = parseFountain("INT. CASA - DIA\n\nNota.\n");
+    star.paragraphs[1].setText(U"*a*");
+    const Document starBack = parseFountain(writeFountain(star));
+    CHECK(starBack.paragraphs[1].text == U"*a*" && starBack.paragraphs[1].style.empty());
+
+    // Um cabeçalho de cena todo em negrito continua sendo cabeçalho depois de salvar.
+    Document heading = parseFountain("INT. CASA - DIA\n\nAna.\n");
+    heading.paragraphs[0].setStyle(0, 15, kBold, true);
+    const Document headingBack = parseFountain(writeFountain(heading));
+    CHECK(headingBack.paragraphs[0].type == Element::SceneHeading && headingBack.paragraphs[0].text == U"INT. CASA - DIA");
+    CHECK(headingBack.paragraphs[0].styleAt(0) == kBold && headingBack.paragraphs[0].styleAt(14) == kBold);
+
+    // FDX: um <Text Style="..."> por trecho, e de volta igual.
+    const std::string fdx = writeFdx(d);
+    CHECK(fdx.find("<Text Style=\"Italic\">olha</Text>") != std::string::npos);
+    CHECK(fdx.find("<Text Style=\"Bold+Italic\">alto</Text>") != std::string::npos);
+    const Document fdxBack = parseFdx(fdx);
+    CHECK(fdxBack.paragraphs[1].text == d.paragraphs[1].text && fdxBack.paragraphs[1].style == d.paragraphs[1].style);
+    const Document fd = parseFdx("<FinalDraft><Content><Paragraph Type=\"Action\"><Text>Ana </Text>"
+                                 "<Text Style=\"Bold+Underline\">grita</Text></Paragraph></Content></FinalDraft>");
+    CHECK(fd.paragraphs[0].text == U"Ana grita" && styles(fd.paragraphs[0]) == "000011111");
+}
+
 static void testPaper() {
     std::string src = "INT. CASA - DIA\n\n";
     for (int i = 0; i < 300; ++i) src += "Ana anda pela sala, olha a janela e volta para o sofá sem dizer nada.\n\n";
@@ -668,6 +769,7 @@ int main() {
     testSpelling();
     testPaper();
     testMalformedInput();
+    testEmphasis();
     if (failures == 0) std::printf("All tests passed.\n");
     return failures == 0 ? 0 : 1;
 }

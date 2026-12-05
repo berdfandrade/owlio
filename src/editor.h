@@ -118,6 +118,10 @@ public:
     void deleteSelection();
     std::string copySelection() const;  // texto (Fountain quando atravessa parágrafos)
     void paste(const std::string& utf8);
+    // Negrito ou itálico na seleção: liga, ou desliga se ela toda já tiver. Sem seleção, vale para o
+    // que for digitado em seguida, até o cursor andar.
+    void toggleStyle(TextStyle flag);
+    unsigned char currentStyle() const;  // a ênfase no cursor (ou no começo da seleção)
 
     // ---- desfazer
     bool canUndo() const { return !undo_.empty(); }
@@ -195,5 +199,6 @@ private:
     std::vector<Snapshot> undo_, redo_;
     std::shared_ptr<const Cast> castShared_;  // a última cópia do elenco guardada no histórico
     EditKind lastKind_ = EditKind::None;
+    int typingStyle_ = -1;  // ênfase escolhida sem seleção, para o próximo texto digitado (-1 = a do texto)
     std::chrono::steady_clock::time_point lastEditTime_;
 };

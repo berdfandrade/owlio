@@ -334,6 +334,119 @@ BeatBoard readBoard(const std::string& src) {
 }
 }  // namespace
 
+namespace {
+// Ênfase do Fountain: *itálico*, **negrito**, ***os dois***; "\*" é um asterisco de verdade. Cada
+// sequência de asteriscos liga ou desliga a ênfase correspondente; uma que não fecha no mesmo
+// parágrafo fica como texto (como em "5 * 3").
+unsigned char markerStyle(int stars) { return stars == 1 ? kItalic : stars == 2 ? kBold : kBold | kItalic; }
+
+void readEmphasis(Paragraph& p) {
+    if (p.text.find(U'*') == std::u32string::npos) return;
+    struct Piece {
+        char32_t c = 0;
+        int stars = 0;  // > 0: uma sequência de asteriscos
+        bool literal = false;
+    };
+    std::vector<Piece> pieces;
+    const std::u32string& t = p.text;
+    for (size_t i = 0; i < t.size(); ++i) {
+        if (t[i] == U'\\' && i + 1 < t.size() && t[i + 1] == U'*') {
+            pieces.push_back({U'*', 0, true});
+            ++i;
+        } else if (t[i] == U'*') {
+            size_t j = i;
+            while (j < t.size() && t[j] == U'*') ++j;
+            const int n = static_cast<int>(j - i);
+            pieces.push_back({U'*', n, n > 3});
+            i = j - 1;
+        } else {
+            pieces.push_back({t[i], 0, false});
+        }
+    }
+    // A ênfase que sobra aberta no fim: a sequência que a abriu vira texto, e a conta recomeça.
+    for (size_t guard = 0; guard <= pieces.size(); ++guard) {
+        unsigned char state = 0;
+        int openedBy[4] = {-1, -1, -1, -1};
+        for (size_t k = 0; k < pieces.size(); ++k) {
+            if (!pieces[k].stars || pieces[k].literal) continue;
+            const unsigned char m = markerStyle(pieces[k].stars);
+            for (unsigned char bit : {kBold, kItalic})
+                if ((m & bit) && !(state & bit)) openedBy[bit] = static_cast<int>(k);
+            state ^= m;
+        }
+        if (!state) break;
+        for (unsigned char bit : {kBold, kItalic})
+            if ((state & bit) && openedBy[bit] >= 0) pieces[openedBy[bit]].literal = true;
+    }
+    std::u32string text;
+    std::vector<unsigned char> style;
+    unsigned char state = 0;
+    for (const Piece& pc : pieces) {
+        if (pc.stars && !pc.literal) {
+            state ^= markerStyle(pc.stars);
+            continue;
+        }
+        const int n = pc.stars ? pc.stars : 1;
+        text.append(n, pc.c);
+        style.insert(style.end(), n, state);
+    }
+    p.text = std::move(text);
+    p.style = std::move(style);
+    p.normalize();
+}
+
+std::u32string marked(const Paragraph& p, bool escape) {
+    const int n = static_cast<int>(p.text.size());
+    // Espaços entre duas partes de mesma ênfase ficam com ela; nas pontas, sem (o Fountain não aceita
+    // "** palavra**").
+    std::vector<unsigned char> eff(n, kPlain);
+    for (int i = 0; i < n; ++i) {
+        if (!isSpace(p.text[i])) { eff[i] = p.styleAt(i); continue; }
+        int a = i - 1, b = i + 1;
+        while (a >= 0 && isSpace(p.text[a])) --a;
+        while (b < n && isSpace(p.text[b])) ++b;
+        if (a >= 0 && b < n && p.styleAt(a) == p.styleAt(b)) eff[i] = p.styleAt(a);
+    }
+    auto marker = [](unsigned char toggle) {
+        return toggle == kItalic ? std::u32string(U"*") : toggle == kBold ? std::u32string(U"**") : std::u32string(U"***");
+    };
+    std::u32string out;
+    unsigned char cur = kPlain;
+    for (int i = 0; i < n; ++i) {
+        if (eff[i] != cur) {
+            out += marker(cur ^ eff[i]);
+            cur = eff[i];
+        }
+        if (escape && p.text[i] == U'*') out += U'\\';
+        out += p.text[i];
+    }
+    if (cur) out += marker(cur);
+    return out;
+}
+
+// O texto do parágrafo com os marcadores de ênfase. Asteriscos do próprio texto só ganham "\" quando,
+// sem ele, seriam lidos como ênfase.
+std::u32string withEmphasis(const Paragraph& p) {
+    std::u32string plain = marked(p, false);
+    Paragraph back{p.type, plain};
+    readEmphasis(back);
+    Paragraph want = p;
+    want.normalize();
+    return back.text == want.text && back.style == want.style ? plain : marked(p, true);
+}
+
+// Os espaços das pontas saem sem tirar a ênfase do resto.
+Paragraph trimmed(Paragraph p) {
+    int end = static_cast<int>(p.text.size());
+    while (end > 0 && isSpace(p.text[end - 1])) --end;
+    p.erase(end);
+    int start = 0;
+    while (start < end && isSpace(p.text[start])) ++start;
+    p.erase(0, start);
+    return p;
+}
+}  // namespace
+
 Document parseFountain(const std::string& utf8In, bool parseTitlePage) {
     auto cast = readCast(utf8In);
     BeatBoard board = parseTitlePage ? readBoard(utf8In) : BeatBoard{};
@@ -486,6 +599,7 @@ Document parseFountain(const std::string& utf8In, bool parseTitlePage) {
         doc.paragraphs.push_back({Element::Action, l});
     }
 
+    for (Paragraph& p : doc.paragraphs) readEmphasis(p);
     doc.cast = std::move(cast);
     doc.board = std::move(board);
     doc.relations = std::move(relations);
@@ -525,38 +639,50 @@ std::string writeFountain(const Document& doc, bool writeTitlePage) {
             !first;
         if (!first) out << (speechContinues ? "\n" : "\n\n");
 
+        // O texto já com os marcadores de ênfase; a detecção dos elementos olha esse texto, como a leitura.
+        const Paragraph body = trimmed(p);
+        const std::u32string m = withEmphasis(body);
         std::u32string line;
         switch (p.type) {
             case Element::SceneHeading:
-                line = toUpper(t);
+                line = toUpper(m);
                 if (!looksLikeSceneHeading(line)) line = U"." + line;
                 break;
             case Element::Action:
-                line = t;
+                line = m;
                 if (looksLikeSceneHeading(t) || looksLikeTransition(t) || looksLikeCharacterCue(t) ||
-                    t[0] == U'.' || t[0] == U'@' || t[0] == U'>' || t[0] == U'!' || t[0] == U'#' ||
-                    t[0] == U'=' || t[0] == U'~')
-                    line = U"!" + t;
+                    looksLikeSceneHeading(m) || looksLikeTransition(m) || looksLikeCharacterCue(m) ||
+                    m[0] == U'.' || m[0] == U'@' || m[0] == U'>' || m[0] == U'!' || m[0] == U'#' ||
+                    m[0] == U'=' || m[0] == U'~')
+                    line = U"!" + m;
                 break;
             case Element::Character:
-                line = toUpper(t);
+                line = toUpper(m);
                 if (!looksLikeCharacterCue(line) || looksLikeSceneHeading(line)) line = U"@" + line;
                 if (sides[pi] == 2) line += U" ^";  // diálogo duplo
                 break;
             case Element::Parenthetical:
-                line = t;
-                if (line.front() != U'(') line = U"(" + line;
-                if (line.back() != U')') line += U")";
+                // Os parênteses ficam fora dos marcadores, para a leitura reconhecer o parentético.
+                if (t.size() >= 2 && t.front() == U'(' && t.back() == U')') {
+                    Paragraph inner = body;
+                    inner.erase(static_cast<int>(inner.text.size()) - 1);
+                    inner.erase(0, 1);
+                    line = U"(" + withEmphasis(inner) + U")";
+                } else {
+                    line = m;
+                    if (line.front() != U'(') line = U"(" + line;
+                    if (line.back() != U')') line += U")";
+                }
                 break;
             case Element::Dialogue:
-                line = t.empty() ? U"  " : t;
+                line = t.empty() ? U"  " : m;
                 break;
             case Element::Transition:
-                line = toUpper(t);
+                line = toUpper(m);
                 if (!looksLikeTransition(line)) line = U">" + line;
                 break;
             default:
-                line = t;
+                line = m;
         }
         out << u32ToUtf8(line);
         if (p.type == Element::SceneHeading && !trim(p.synopsis).empty())

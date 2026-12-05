@@ -60,7 +60,9 @@
 #include "timeline.h"
 #include "versionbrowser.h"
 #include <QTreeWidget>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QFrame>
 #include "scriptview.h"
 
 static int failures = 0;
@@ -947,7 +949,7 @@ int main(int argc, char* argv[]) {
         const QString file = QDir::temp().filePath("owlio-spell.fountain");
         QFile f(file);
         if (f.open(QIODevice::WriteOnly)) {
-            f.write("INT. ODEON CINEMA - NIGHT\n\nHelena wakls to the box office of the Kwyjibo and smilse.\n\nHELENA\nOne tiket, please.\n");
+            f.write("INT. ZORBLAX CINEMA - NIGHT\n\nHelena wakls to the box office of the Kwyjibo and smilse.\n\nHELENA\nOne tiket, please.\n");
             f.close();
         }
         CHECK(w.openFile(file));
@@ -956,18 +958,48 @@ int main(int argc, char* argv[]) {
         if (argc > 20) w.view()->viewport()->grab(QRect(0, 0, 900, 420)).save(QString::fromLocal8Bit(argv[20]));
         QFile::remove(file);
 
-        // Corrigir tudo: as palavras sublinhadas com sugestão, confirmadas numa lista, num passo de desfazer.
-        std::vector<std::u32string> left;
-        const auto fixes = w.view()->speller().corrections(&left);
-        auto fixedTo = [&](const char32_t* from) {
-            for (const auto& f : fixes)
-                if (f.expected == from) return QString::fromStdU32String(f.replacement);
-            return QString();
+        // Corrigir tudo: as palavras sublinhadas, com todas as ocorrências e a melhor sugestão.
+        Speller& speller = w.view()->speller();
+        const auto words = speller.misspellings();
+        auto find = [&](const char32_t* word) -> const Speller::Misspelling* {
+            for (const auto& m : words)
+                if (m.word == word) return &m;
+            return nullptr;
         };
-        CHECK(fixedTo(U"wakls") == "walks" && fixedTo(U"smilse") == "smiles" && fixedTo(U"tiket") == "ticket");
-        CHECK(fixedTo(U"Helena").isEmpty() && fixedTo(U"HELENA").isEmpty());  // nomes nunca são "corrigidos"
-        SpellFixDialog fixDlg(fixes, left, &w);
+        CHECK(find(U"wakls") && find(U"wakls")->suggestion == U"walks" && !find(U"wakls")->storyWord);
+        CHECK(find(U"smilse") && find(U"smilse")->suggestion == U"smiles" && find(U"tiket"));
+        CHECK(!find(U"Helena") && !find(U"HELENA"));  // nomes de personagem nunca são marcados
+        // Inicial maiúscula no meio da frase, ou palavra do cabeçalho: parece da história.
+        CHECK(find(U"Kwyjibo") && find(U"Kwyjibo")->storyWord && find(U"ZORBLAX") && find(U"ZORBLAX")->storyWord);
+
+        // Na janela, as palavras da história começam desmarcadas e podem ir para o dicionário do roteiro.
+        SpellFixDialog fixDlg(speller, &w);
         if (argc > 25) { fixDlg.show(); QTest::qWait(60); fixDlg.grab().save(QString::fromLocal8Bit(argv[25])); fixDlg.close(); }
+        auto fixesFor = [](const std::vector<Editor::TextFix>& fx, const char32_t* word) {
+            return std::count_if(fx.begin(), fx.end(), [&](const Editor::TextFix& f) { return f.expected == word; });
+        };
+        auto fixes = fixDlg.fixes();
+        CHECK(fixesFor(fixes, U"wakls") == 1 && fixesFor(fixes, U"tiket") == 1 && fixesFor(fixes, U"Kwyjibo") == 0);
+        QPushButton* toDict = nullptr;
+        for (QFrame* row : fixDlg.findChildren<QFrame*>("linhaCorrecao")) {
+            auto* box = row->findChild<QCheckBox*>();
+            if (box && box->text().startsWith("Kwyjibo")) toDict = row->findChild<QPushButton*>();
+        }
+        CHECK(toDict);
+        if (toDict) toDict->click();
+        CHECK(fixDlg.dictionaryWords() == std::vector<std::u32string>{U"Kwyjibo"});
+        if (toDict) toDict->click();  // desfaz
+        CHECK(fixDlg.dictionaryWords().empty());
+
+        // Trocar o dicionário na janela refaz a lista: em português, "the" e "box" viram erros.
+        auto* lang = fixDlg.findChild<QComboBox*>();
+        CHECK(lang && lang->currentIndex() == 1);
+        if (lang) lang->setCurrentIndex(0);
+        CHECK(speller.language() == Speller::Language::Portuguese && fixDlg.fixes().size() > fixes.size());
+        if (lang) lang->setCurrentIndex(1);
+        CHECK(fixDlg.fixes().size() == fixes.size());
+        speller.setLanguage(Speller::Language::Automatic);
+
         auto& ed = const_cast<Editor&>(w.editor());
         CHECK(ed.applyFixes(fixes) == static_cast<int>(fixes.size()));
         CHECK(ed.doc().paragraphs[1].text.find(U"walks") != std::u32string::npos);
@@ -1043,7 +1075,7 @@ int main(int argc, char* argv[]) {
         CHECK(ed.doc().paragraphs[1].text == U"Helena walks in. She walks back with the ticket.");
         CHECK(ed.doc().paragraphs[3].text == U"One ticket, please.");
         CHECK(ed.doc().paragraphs[0].text == U"INT. KWYJIBO DINER - NIGHT");
-        CHECK(w.view()->speller().corrections().empty());
+        CHECK(w.view()->speller().misspellings().empty());
 
         // Sem mais nada a corrigir, o botão só avisa.
         CHECK(pressFix(true) == QApplication::translate("MainWindow", "No spelling mistakes found."));
@@ -1060,6 +1092,49 @@ int main(int argc, char* argv[]) {
         QSettings().remove("spellCheck");
 
         ed.markSaved();
+        QFile::remove(file);
+    }
+
+    // ---- Negrito e itálico: Ctrl+B e Ctrl+I na página, com os botões acompanhando o cursor.
+    {
+        const QString file = QDir::temp().filePath("owlio-emphasis.fountain");
+        QFile f(file);
+        if (f.open(QIODevice::WriteOnly)) { f.write("INT. CASA - DIA\n\nAna entra devagar.\n"); f.close(); }
+        CHECK(w.openFile(file));
+        auto* boldAct = w.findChild<QAction*>("negrito");
+        auto* italicAct = w.findChild<QAction*>("italico");
+        CHECK(boldAct && italicAct && boldAct->shortcut() == QKeySequence::Bold);
+        auto& ed = const_cast<Editor&>(w.editor());
+        w.setViewMode(MainWindow::ViewMode::Script);  // um bloco anterior deixou a linha do tempo aberta
+        w.activateWindow();
+        QTest::qWaitForWindowActive(&w);
+        w.view()->setFocus();
+        ed.setCursor({1, 4});
+        ed.setCursor({1, 9}, true);  // "entra"
+        QTest::keyClick(w.view(), Qt::Key_B, Qt::ControlModifier);
+        QTest::keyClick(w.view(), Qt::Key_I, Qt::ControlModifier);
+        QTest::qWait(30);
+        CHECK(ed.doc().paragraphs[1].styleAt(4) == (kBold | kItalic) && ed.doc().paragraphs[1].styleAt(9) == kPlain);
+        CHECK(boldAct->isChecked() && italicAct->isChecked());
+        if (argc > 26) w.view()->viewport()->grab(QRect(0, 0, 900, 300)).save(QString::fromLocal8Bit(argv[26]));
+        // O cursor fora do trecho desmarca os botões; desfazer tira a ênfase.
+        QTest::keyClick(w.view(), Qt::Key_End);
+        QTest::qWait(30);
+        CHECK(!boldAct->isChecked() && !italicAct->isChecked());
+        ed.undo();
+        ed.undo();
+        w.view()->refreshAfterExternalEdit();
+        CHECK(ed.doc().paragraphs[1].style.empty());
+        // O botão também liga; o arquivo guarda a ênfase e a devolve ao abrir.
+        ed.setCursor({1, 0});
+        ed.setCursor({1, 3}, true);
+        boldAct->trigger();
+        const std::string text = writeFountain(w.editor().doc());
+        CHECK(text.find("**Ana** entra devagar.") != std::string::npos);
+        ed.markSaved();
+        QFile saved(file);
+        if (saved.open(QIODevice::WriteOnly)) { saved.write(text.c_str()); saved.close(); }
+        CHECK(w.openFile(file) && w.editor().doc().paragraphs[1].styleAt(0) == kBold);
         QFile::remove(file);
     }
 

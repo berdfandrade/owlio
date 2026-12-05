@@ -17,6 +17,7 @@ public:
     void setEnabled(bool on) { enabled_ = on; }
     bool enabled() const { return enabled_; }
     void setLanguage(Language l) { language_ = l; }
+    Language language() const { return language_; }
     ScriptLanguage dictionaryLanguage();  // o dicionário em uso agora
 
     bool misspelled(const std::u32string& word);
@@ -28,9 +29,17 @@ public:
     std::u32string wordAt(Pos p) const;
     // Sugestões para uma palavra errada, no dicionário em uso, a melhor primeiro.
     std::vector<std::u32string> suggestions(const std::u32string& word);
-    // Todas as palavras erradas do roteiro (as mesmas que ficam sublinhadas) que têm sugestão, cada uma
-    // com a melhor delas. As que não têm sugestão vão para `unfixable`, se pedido.
-    std::vector<Editor::TextFix> corrections(std::vector<std::u32string>* unfixable = nullptr);
+    // Uma palavra errada do roteiro, com todas as ocorrências (cada uma já com a sugestão como troca).
+    struct Misspelling {
+        std::u32string word;        // como está escrita
+        std::u32string suggestion;  // a melhor sugestão; vazia se o dicionário não tiver nenhuma
+        std::vector<Editor::TextFix> at;
+        // Toda ocorrência está em maiúsculas, num cabeçalho de cena ou com inicial maiúscula no meio da
+        // frase: deve ser nome, lugar ou som da história, e não erro.
+        bool storyWord = false;
+    };
+    // As palavras sublinhadas no roteiro, na ordem em que aparecem pela primeira vez.
+    std::vector<Misspelling> misspellings();
 
 private:
     void syncNames();

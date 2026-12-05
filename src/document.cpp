@@ -60,6 +60,76 @@ int BeatBoard::nextId() const {
     return m + 1;
 }
 
+// ---- Paragraph: texto e ênfase andam juntos.
+
+bool Paragraph::styled() const {
+    for (unsigned char c : style)
+        if (c) return true;
+    return false;
+}
+
+void Paragraph::normalize() {
+    if (style.empty()) return;
+    style.resize(text.size(), kPlain);
+    if (!styled()) style.clear();
+}
+
+void Paragraph::insert(int at, const std::u32string& s, unsigned char st) {
+    at = std::clamp(at, 0, static_cast<int>(text.size()));
+    if (st != kPlain && style.empty()) style.assign(text.size(), kPlain);
+    if (!style.empty()) {
+        style.resize(text.size(), kPlain);
+        style.insert(style.begin() + at, s.size(), st);
+    }
+    text.insert(at, s);
+}
+
+void Paragraph::erase(int at, int n) {
+    const int size = static_cast<int>(text.size());
+    at = std::clamp(at, 0, size);
+    n = n < 0 ? size - at : std::min(n, size - at);
+    text.erase(at, n);
+    if (!style.empty()) {
+        style.resize(size, kPlain);
+        style.erase(style.begin() + at, style.begin() + at + n);
+        normalize();
+    }
+}
+
+void Paragraph::replace(int at, int n, const std::u32string& s) {
+    const unsigned char st = styleAt(at);
+    erase(at, n);
+    insert(at, s, st);
+}
+
+void Paragraph::append(const Paragraph& o, int from) {
+    from = std::clamp(from, 0, static_cast<int>(o.text.size()));
+    const int at = static_cast<int>(text.size());
+    if (o.style.empty() && style.empty()) {
+        text.append(o.text, from, std::u32string::npos);
+        return;
+    }
+    style.resize(text.size(), kPlain);
+    text.append(o.text, from, std::u32string::npos);
+    style.resize(text.size(), kPlain);
+    for (int i = from; i < static_cast<int>(o.text.size()); ++i) style[at + i - from] = o.styleAt(i);
+    normalize();
+}
+
+void Paragraph::setText(std::u32string t) {
+    text = std::move(t);
+    style.clear();
+}
+
+void Paragraph::setStyle(int from, int to, unsigned char flag, bool on) {
+    from = std::clamp(from, 0, static_cast<int>(text.size()));
+    to = std::clamp(to, from, static_cast<int>(text.size()));
+    if (from == to || (!on && style.empty())) return;
+    style.resize(text.size(), kPlain);
+    for (int i = from; i < to; ++i) style[i] = on ? (style[i] | flag) : (style[i] & ~flag);
+    normalize();
+}
+
 bool CharacterInfo::blank() const {
     return photo.empty() && age.empty() && occupation.empty() && role.empty() && traits.empty() &&
            synopsis.empty();

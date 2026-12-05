@@ -38,6 +38,7 @@ public slots:
     void selectAll();
     void setElement(Element e);
     bool toggleDualDialogue();  // false se o cursor não está numa fala com outra ao lado
+    void toggleStyle(TextStyle flag);  // negrito ou itálico na seleção (ou no que for digitado)
     void zoomIn() { setZoom(zoom_ * 1.1); }
     void zoomOut() { setZoom(zoom_ / 1.1); }
     void zoomReset() { setZoom(1.0); }

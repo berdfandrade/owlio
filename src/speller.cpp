@@ -86,24 +86,54 @@ std::vector<std::u32string> Speller::suggestions(const std::u32string& word) {
     return dictionary(dictionaryLanguage()).suggest(word);
 }
 
-std::vector<Editor::TextFix> Speller::corrections(std::vector<std::u32string>* unfixable) {
-    std::vector<Editor::TextFix> out;
+namespace {
+bool isUpper(char32_t c) { return c != toLower(c); }
+
+// Em maiúsculas (AMANDA, BANG), ou com inicial maiúscula fora do começo da frase (Kwyjibo).
+bool looksLikeStoryWord(const std::u32string& text, const WordSpan& w) {
+    int upper = 0, letters = 0;
+    for (int i = w.start; i < w.start + w.len; ++i) {
+        const char32_t c = text[i];
+        if (c == toLower(c) && c == toUpper(c)) continue;  // não é letra
+        ++letters;
+        upper += isUpper(c);
+    }
+    if (letters >= 2 && upper == letters) return true;
+    if (!isUpper(text[w.start])) return false;
+    for (int i = w.start - 1; i >= 0; --i) {  // o que vem antes, pulando espaços, aspas e travessões
+        const char32_t c = text[i];
+        if (c == U' ' || c == U'"' || c == U'\'' || c == U'(' || c == U'\u2014' || c == U'-' || c == U'\u201C') continue;
+        return !(c == U'.' || c == U'!' || c == U'?' || c == U':' || c == U'\u2026');
+    }
+    return false;  // começo do parágrafo
+}
+}  // namespace
+
+std::vector<Speller::Misspelling> Speller::misspellings() {
+    std::vector<Misspelling> out;
     if (!enabled_) return out;
-    std::unordered_map<std::u32string, std::u32string> best;  // a mesma palavra errada várias vezes: uma busca
+    std::unordered_map<std::u32string, size_t> index;  // a mesma palavra várias vezes: uma busca
     const auto& paragraphs = ed_.doc().paragraphs;
     for (int i = 0; i < static_cast<int>(paragraphs.size()); ++i) {
         if (!checked(paragraphs[i].type)) continue;
         const std::u32string& text = paragraphs[i].text;
+        const bool heading = paragraphs[i].type == Element::SceneHeading;
         for (const WordSpan& w : wordSpans(text)) {
             const std::u32string word = text.substr(w.start, w.len);
             if (!misspelled(word)) continue;
-            auto it = best.find(word);
-            if (it == best.end()) {
+            auto it = index.find(word);
+            if (it == index.end()) {
+                Misspelling m;
+                m.word = word;
                 const std::vector<std::u32string> s = suggestions(word);
-                it = best.emplace(word, s.empty() ? std::u32string() : s.front()).first;
-                if (s.empty() && unfixable) unfixable->push_back(word);
+                if (!s.empty()) m.suggestion = s.front();
+                m.storyWord = true;
+                it = index.emplace(word, out.size()).first;
+                out.push_back(std::move(m));
             }
-            if (!it->second.empty()) out.push_back({i, w.start, w.len, word, it->second});
+            Misspelling& m = out[it->second];
+            m.at.push_back({i, w.start, w.len, word, m.suggestion});
+            m.storyWord = m.storyWord && (heading || looksLikeStoryWord(text, w));
         }
     }
     return out;

@@ -1352,15 +1352,38 @@ Todas as deixas de %2 passam a ser de %1, e esta ficha substitui a dele.</transl
         <source>No spelling mistakes found.</source>
         <translation>Nenhum erro de ortografia encontrado.</translation>
     </message>
-    <message>
-        <source>The words still marked have no suggestion. Correct them by hand or add them to the Script Dictionary.</source>
-        <translation>As palavras ainda marcadas não têm sugestão. Corrija à mão ou adicione ao dicionário do roteiro.</translation>
-    </message>
     <message numerus="yes">
         <source>%n word(s) corrected. Ctrl+Z undoes it.</source>
         <translation>
             <numerusform>%n palavra corrigida. Ctrl+Z desfaz.</numerusform>
             <numerusform>%n palavras corrigidas. Ctrl+Z desfaz.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;Bold</source>
+        <translation>&amp;Negrito</translation>
+    </message>
+    <message>
+        <source>&amp;Italic</source>
+        <translation>&amp;Itálico</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Negrito</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Itálico</translation>
+    </message>
+    <message>
+        <source>Bold / italic on the selection, or on what you type next</source>
+        <translation>Negrito / itálico na seleção, ou no que você digitar em seguida</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n word(s) added to the Script Dictionary.</source>
+        <translation>
+            <numerusform>%n palavra adicionada ao dicionário do roteiro.</numerusform>
+            <numerusform>%n palavras adicionadas ao dicionário do roteiro.</numerusform>
         </translation>
     </message>
 </context>
@@ -2677,28 +2700,67 @@ Escreva um cabeçalho (INT. ou EXT.) no roteiro e ele aparece aqui como cartão.
         <source>Correct Spelling</source>
         <translation>Corrigir ortografia</translation>
     </message>
-    <message numerus="yes">
-        <source>Correct %n word(s)?</source>
-        <translation>
-            <numerusform>Corrigir %n palavra?</numerusform>
-            <numerusform>Corrigir %n palavras?</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Each word gets the first suggestion of the dictionary. Check the list before you confirm: names and slang may need the Script Dictionary instead. One Ctrl+Z undoes all of it.</source>
-        <translation>Cada palavra recebe a primeira sugestão do dicionário. Confira a lista antes de confirmar: nomes e gírias talvez devam ir para o dicionário do roteiro. Um Ctrl+Z desfaz tudo.</translation>
-    </message>
-    <message>
-        <source>No suggestion, left as they are: %1</source>
-        <translation>Sem sugestão, ficam como estão: %1</translation>
-    </message>
-    <message>
-        <source>Correct All</source>
-        <translation>Corrigir tudo</translation>
-    </message>
     <message>
         <source>Cancel</source>
         <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Checked words get the suggestion everywhere they appear. Names, places and slang from your story belong in the Script Dictionary, which is never corrected.</source>
+        <translation>As palavras marcadas recebem a sugestão em todos os lugares onde aparecem. Nomes, lugares e gírias da sua história vão para o dicionário do roteiro, que nunca é corrigido.</translation>
+    </message>
+    <message>
+        <source>Portuguese (Brazil)</source>
+        <translation>Português (Brasil)</translation>
+    </message>
+    <message>
+        <source>English (US)</source>
+        <translation>Inglês (EUA)</translation>
+    </message>
+    <message>
+        <source>Dictionary</source>
+        <translation>Dicionário</translation>
+    </message>
+    <message>
+        <source>no suggestion</source>
+        <translation>sem sugestão</translation>
+    </message>
+    <message>
+        <source>looks like a name</source>
+        <translation>parece um nome</translation>
+    </message>
+    <message>
+        <source>Add to Dictionary</source>
+        <translation>Adicionar ao dicionário</translation>
+    </message>
+    <message>
+        <source>goes to the Script Dictionary</source>
+        <translation>vai para o dicionário do roteiro</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Desfazer</translation>
+    </message>
+    <message>
+        <source>No spelling mistakes found.</source>
+        <translation>Nenhum erro de ortografia encontrado.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n misspelled word(s)</source>
+        <translation>
+            <numerusform>%n palavra com erro</numerusform>
+            <numerusform>%n palavras com erro</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Correct %n Word(s)</source>
+        <translation>
+            <numerusform>Corrigir %n palavra</numerusform>
+            <numerusform>Corrigir %n palavras</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Correct</source>
+        <translation>Corrigir</translation>
     </message>
 </context>
 <context>

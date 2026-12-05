@@ -21,15 +21,34 @@ const char* elementName(Element e);       // nome em inglês (a interface traduz
 const char* elementFdxName(Element e);    // nome usado no formato .fdx
 bool elementIsUppercase(Element e);       // exibido/exportado em maiúsculas
 
+// Ênfase de uma letra (combináveis): negrito e itálico, como **assim** e *assim* no Fountain.
+enum TextStyle : unsigned char { kPlain = 0, kBold = 1, kItalic = 2 };
+
 struct Paragraph {
     Element type = Element::Action;
     std::u32string text;
+    // Ênfase de cada letra de `text`. Vazio = tudo sem ênfase; senão, do mesmo tamanho que `text`.
+    // Mude texto com ênfase pelas funções abaixo, que mantêm os dois alinhados.
+    std::vector<unsigned char> style;
     std::u32string synopsis;  // só para Cabeçalho: sinopse mostrada no cartão da cena
     bool dual = false;        // só para Personagem: esta fala fica ao lado da anterior (diálogo duplo)
 
     Paragraph() = default;
     Paragraph(Element t, std::u32string tx, std::u32string syn = {})
         : type(t), text(std::move(tx)), synopsis(std::move(syn)) {}
+
+    unsigned char styleAt(int i) const {
+        return i >= 0 && i < static_cast<int>(style.size()) ? style[i] : kPlain;
+    }
+    bool styled() const;                                         // alguma letra com ênfase
+    void insert(int at, const std::u32string& s, unsigned char st = kPlain);
+    void erase(int at, int n = -1);                              // n < 0: até o fim
+    // Troca um trecho; o texto novo herda a ênfase da primeira letra trocada.
+    void replace(int at, int n, const std::u32string& s);
+    void append(const Paragraph& o, int from = 0);               // o texto (e a ênfase) de `o` a partir de `from`
+    void setText(std::u32string t);                              // texto novo, sem ênfase
+    void setStyle(int from, int to, unsigned char flag, bool on);
+    void normalize();  // ênfase do tamanho do texto; vazia se nada tiver ênfase
 };
 
 // Ficha de um personagem. O nome fica em maiúsculas e sem extensão, como nas deixas.

@@ -494,6 +494,14 @@ bool ScriptView::toggleDualDialogue() {
     return ok;
 }
 
+void ScriptView::toggleStyle(TextStyle flag) {
+    const int r = ed_->revision();
+    ed_->toggleStyle(flag);
+    afterEdit(r);
+    if (ed_->revision() == r) emit cursorMoved();  // sem seleção: só muda o que vem a seguir
+    setFocus();
+}
+
 void ScriptView::setElement(Element e) {
     int r = ed_->revision();
     ed_->setElement(e);
