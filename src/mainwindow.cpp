@@ -407,6 +407,7 @@ void MainWindow::buildActions() {
     findAct->setShortcut(QKeySequence::Find);
     QAction* spellAct = iconAction(edit->addAction(tr("&Correct Spelling..."), this, &MainWindow::correctSpelling), "ortografia");
     spellAct->setShortcut(QKeySequence(Qt::Key_F7));  // o atalho de ortografia de outros editores
+    spellAct->setObjectName("corrigirOrtografia");
     iconAction(edit->addAction(tr("Script &Dictionary..."), this, &MainWindow::showDictionary), "fonte");
     edit->addSeparator();
     QAction* settingsAct = iconAction(edit->addAction(tr("Se&ttings..."), this, &MainWindow::showSettings), "configuracoes");
