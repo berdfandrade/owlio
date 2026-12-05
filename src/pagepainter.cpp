@@ -64,7 +64,8 @@ QRawFont PagePainter::rawFont(double ppi, unsigned char style) {
         fonts_.clear();
         fontGeneration_ = generation();
     }
-    const int key = static_cast<int>(std::lround(ppi * 100)) * 4 + (style & 3);
+    style &= kBold | kItalic;  // o sublinhado é desenhado à parte
+    const int key = static_cast<int>(std::lround(ppi * 100)) * 4 + style;
     auto it = fonts_.find(key);
     if (it != fonts_.end()) return it->second;
     QFont f(fontFamily());
@@ -149,8 +150,13 @@ void PagePainter::paintPage(QPainter& p, int pg, QPointF o, double ppi, const Ex
                 const unsigned char st = para->styleAt(l.start + static_cast<int>(a));
                 size_t b = a + 1;
                 while (b < text.size() && para->styleAt(l.start + static_cast<int>(b)) == st) ++b;
-                drawText(p, st ? rawFont(ppi, st) : f, text.substr(a, b - a), o.x() + (l.col + a) * charW,
-                         top + baseOff, charW, color);
+                const QRawFont runFont = (st & (kBold | kItalic)) ? rawFont(ppi, st) : f;
+                const double x = o.x() + (l.col + a) * charW;
+                drawText(p, runFont, text.substr(a, b - a), x, top + baseOff, charW, color);
+                if (st & kUnderline) {
+                    const double thick = std::max(1.0, runFont.lineThickness());
+                    p.fillRect(QRectF(x, top + baseOff + runFont.underlinePosition(), (b - a) * charW, thick), color);
+                }
                 a = b;
             }
         }

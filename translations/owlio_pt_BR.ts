@@ -1375,16 +1375,36 @@ Todas as deixas de %2 passam a ser de %1, e esta ficha substitui a dele.</transl
         <source>Italic</source>
         <translation>Itálico</translation>
     </message>
-    <message>
-        <source>Bold / italic on the selection, or on what you type next</source>
-        <translation>Negrito / itálico na seleção, ou no que você digitar em seguida</translation>
-    </message>
     <message numerus="yes">
         <source>%n word(s) added to the Script Dictionary.</source>
         <translation>
             <numerusform>%n palavra adicionada ao dicionário do roteiro.</numerusform>
             <numerusform>%n palavras adicionadas ao dicionário do roteiro.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Character photos</source>
+        <translation>Fotos dos personagens</translation>
+    </message>
+    <message>
+        <source>Hide character photos</source>
+        <translation>Esconder as fotos dos personagens</translation>
+    </message>
+    <message>
+        <source>Show character photos</source>
+        <translation>Mostrar as fotos dos personagens</translation>
+    </message>
+    <message>
+        <source>&amp;Underline</source>
+        <translation>&amp;Sublinhado</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Sublinhado</translation>
+    </message>
+    <message>
+        <source>Bold / italic / underline on the selection, or on what you type next</source>
+        <translation>Negrito / itálico / sublinhado na seleção, ou no que você digitar em seguida</translation>
     </message>
 </context>
 <context>

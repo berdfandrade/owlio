@@ -19,7 +19,7 @@ O idioma oficial do Owlio é o inglês. A interface em **português do Brasil** 
 - **6 elementos**: Cabeçalho, Ação, Personagem, Parentético, Diálogo, Transição.
 - **Fluxo do Final Draft**: Enter e Tab escolhem o próximo elemento sozinhos; Ctrl+1…6 define o elemento.
 - **Diálogo duplo**: duas falas lado a lado, quando os personagens falam ao mesmo tempo. Com o cursor em qualquer uma das falas, use Formatar → Diálogo duplo (Ctrl+Shift+D). No Fountain fica salvo como `^`, no Final Draft como `<DualDialogue>`.
-- **Negrito e itálico**: selecione o texto e aperte Ctrl+B ou Ctrl+I (menu Formatar ou barra de ferramentas); sem seleção, vale para o que você digitar em seguida. No Fountain fica salvo como `**negrito**` e `*itálico*`, no Final Draft como `Style="Bold"` / `Style="Italic"`, e aparece no PDF.
+- **Negrito, itálico e sublinhado**: selecione o texto e aperte Ctrl+B, Ctrl+I ou Ctrl+U (menu Formatar ou barra de ferramentas); sem seleção, vale para o que você digitar em seguida. No Fountain fica salvo como `**negrito**`, `*itálico*` e `_sublinhado_`, no Final Draft como `Style="Bold"` / `"Italic"` / `"Underline"`, e aparece no PDF.
 - **Autocompletar (SmartType)**: nomes de personagens, locações, horários, extensões (V.O., O.S.) e transições.
 - **Paginação profissional**: cabeçalho e personagem nunca ficam sozinhos no pé da página, falas quebradas recebem (MORE) / NOME (CONT'D), e as páginas são numeradas.
 - **Convenções do roteiro** (Configurações): inglês, com (MORE)/(CONT'D), DAY, NIGHT e CUT TO:, ou português, com (MAIS)/(CONT.), DIA, NOITE e CORTA PARA:. Valem para a paginação e para as sugestões do autocompletar, independente do idioma da interface.
@@ -122,7 +122,7 @@ Clique num personagem no painel lateral para abrir a ficha dele:
 - **Trocar o nome** na ficha renomeia todas as deixas do roteiro, mantendo extensões como (V.O.). Um Ctrl+Z desfaz.
 - **Janela de personagens** (Documento → Personagens): uma tabela editável com todo o elenco, com papel, idade, ocupação, falas, cenas e palavras. Dá para buscar, criar personagens, abrir a ficha, criar avatar, enviar foto ou ir para a primeira fala. Renomear ali atualiza todas as deixas, a ficha e o mapa de relações, e juntar dois nomes pede confirmação.
 - **Criador de avatar**: monte um retrato detalhado em pixel art numa grade de 64×64, com formas em curvas e seis tons por cor. Escolha o tipo de corpo e depois formato do rosto, pele, detalhes, olhos, sobrancelhas, nariz, boca, 31 cortes de cabelo, barba, óculos, chapéu, roupa, acessórios e fundo, cada um com opções de cor. Tem desfazer e refazer, botão Aleatório e Redefinir.
-- O painel Personagens tem dois botões no cabeçalho: um abre a janela de personagens e o outro esconde o painel (Exibir → Personagens traz de volta).
+- O painel Personagens tem três botões no cabeçalho: o olho esconde ou mostra as fotos dos personagens na lista, outro abre a janela de personagens e o último esconde o painel (Exibir → Personagens traz de volta).
 - A foto aparece no painel e nos cartões. Fichas e fotos ficam guardadas dentro do próprio `.fountain`, num bloco de comentário que outros apps Fountain ignoram.
 
 <p align="center">

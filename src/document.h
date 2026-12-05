@@ -21,8 +21,9 @@ const char* elementName(Element e);       // nome em inglês (a interface traduz
 const char* elementFdxName(Element e);    // nome usado no formato .fdx
 bool elementIsUppercase(Element e);       // exibido/exportado em maiúsculas
 
-// Ênfase de uma letra (combináveis): negrito e itálico, como **assim** e *assim* no Fountain.
-enum TextStyle : unsigned char { kPlain = 0, kBold = 1, kItalic = 2 };
+// Ênfase de uma letra (combináveis): negrito, itálico e sublinhado, como **assim**, *assim* e
+// _assim_ no Fountain.
+enum TextStyle : unsigned char { kPlain = 0, kBold = 1, kItalic = 2, kUnderline = 4 };
 
 struct Paragraph {
     Element type = Element::Action;

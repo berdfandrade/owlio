@@ -208,9 +208,27 @@ MainWindow::MainWindow() {
 
     // Painel de personagens.
     charList_ = new QListWidget;
-    charList_->setItemDelegate(new CardDelegate(CardDelegate::Character, charList_));
+    auto* charDelegate = new CardDelegate(CardDelegate::Character, charList_);
+    charList_->setItemDelegate(charDelegate);
     QDockWidget* charDock = makeDock(tr("Characters"), "characters", charList_);
     addDockWidget(Qt::LeftDockWidgetArea, charDock);
+    // O olho mostra ou esconde as fotos (e as iniciais) da lista; a escolha fica nas configurações.
+    QToolButton* avatarsButton = addDockButton(charDock, "olho", QString());
+    avatarsButton->setAccessibleName(tr("Character photos"));
+    auto showAvatars = [this, charDelegate, avatarsButton](bool on) {
+        charDelegate->setShowAvatars(on);
+        avatarsButton->setProperty("icone", on ? "olho" : "olho-fechado");
+        avatarsButton->setIcon(ThemeManager::instance().icon(on ? "olho" : "olho-fechado",
+                                                             ThemeManager::instance().colors().muted));
+        avatarsButton->setToolTip(on ? tr("Hide character photos") : tr("Show character photos"));
+        charList_->viewport()->update();
+    };
+    showAvatars(QSettings().value("showAvatars", true).toBool());
+    connect(avatarsButton, &QToolButton::clicked, this, [charDelegate, showAvatars] {
+        const bool on = !charDelegate->showAvatars();
+        QSettings().setValue("showAvatars", on);
+        showAvatars(on);
+    });
     // O escritor não olha a lista o tempo todo: dá para escondê-la (Exibir › Personagens traz de volta).
     connect(addDockButton(charDock, "configuracoes", tr("Manage Characters")), &QToolButton::clicked, this,
             &MainWindow::showCast);
@@ -434,6 +452,11 @@ void MainWindow::buildActions() {
     italicAct_->setShortcut(QKeySequence::Italic);
     italicAct_->setCheckable(true);
     italicAct_->setObjectName("italico");
+    underlineAct_ = iconAction(fmt->addAction(tr("&Underline"), this, [this] { view_->toggleStyle(kUnderline); }),
+                               "sublinhado");
+    underlineAct_->setShortcut(QKeySequence::Underline);
+    underlineAct_->setCheckable(true);
+    underlineAct_->setObjectName("sublinhado");
     fmt->addSeparator();
     dualAct_ = iconAction(fmt->addAction(tr("&Dual Dialogue"), this, [this] {
         if (!view_->toggleDualDialogue())
@@ -591,6 +614,7 @@ void MainWindow::buildActions() {
     tip(spellAct, tr("Correct every spelling mistake in the script"));
     tip(boldAct_, tr("Bold"));
     tip(italicAct_, tr("Italic"));
+    tip(underlineAct_, tr("Underline"));
     tip(sidebarAct_, tr("Show or hide the sidebar"));
     tb->addAction(sidebarAct_);
     tb->addSeparator();
@@ -620,6 +644,7 @@ void MainWindow::buildActions() {
     elementComboAct_ = tb->addWidget(elementCombo_);
     tb->addAction(boldAct_);
     tb->addAction(italicAct_);
+    tb->addAction(underlineAct_);
 
     auto* spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -1007,7 +1032,7 @@ void MainWindow::showShortcuts() {
     row(tr("Shift+Tab"), tr("Previous element"));
     row(tr("Enter on an empty line"), tr("Switches to Action (or Scene Heading)"));
     row("Ctrl+1 … Ctrl+6", tr("Scene Heading, Action, Character, Parenthetical, Dialogue, Transition"));
-    row("Ctrl+B / Ctrl+I", tr("Bold / italic on the selection, or on what you type next"));
+    row("Ctrl+B / Ctrl+I / Ctrl+U", tr("Bold / italic / underline on the selection, or on what you type next"));
     row(tr("Tab / Enter / →"), tr("Accepts the grey suggestion (characters, locations, times of day, transitions)"));
     section(tr("General"));
     row("Ctrl+S / Ctrl+Shift+S", tr("Save / Save As (.fountain or .fdx)"));
@@ -1300,6 +1325,7 @@ void MainWindow::onCursorMoved() {
     const unsigned char style = editor_.currentStyle();
     boldAct_->setChecked(style & kBold);
     italicAct_->setChecked(style & kItalic);
+    underlineAct_->setChecked(style & kUnderline);
     undoAct_->setEnabled(editor_.canUndo());
     redoAct_->setEnabled(editor_.canRedo());
 

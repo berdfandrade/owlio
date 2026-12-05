@@ -1116,6 +1116,11 @@ int main(int argc, char* argv[]) {
         QTest::qWait(30);
         CHECK(ed.doc().paragraphs[1].styleAt(4) == (kBold | kItalic) && ed.doc().paragraphs[1].styleAt(9) == kPlain);
         CHECK(boldAct->isChecked() && italicAct->isChecked());
+        auto* underlineAct = w.findChild<QAction*>("sublinhado");
+        CHECK(underlineAct && underlineAct->shortcut() == QKeySequence::Underline);
+        QTest::keyClick(w.view(), Qt::Key_U, Qt::ControlModifier);
+        QTest::qWait(30);
+        CHECK(ed.doc().paragraphs[1].styleAt(4) == (kBold | kItalic | kUnderline) && underlineAct->isChecked());
         if (argc > 26) w.view()->viewport()->grab(QRect(0, 0, 900, 300)).save(QString::fromLocal8Bit(argv[26]));
         // O cursor fora do trecho desmarca os botões; desfazer tira a ênfase.
         QTest::keyClick(w.view(), Qt::Key_End);
@@ -1123,8 +1128,22 @@ int main(int argc, char* argv[]) {
         CHECK(!boldAct->isChecked() && !italicAct->isChecked());
         ed.undo();
         ed.undo();
+        ed.undo();
         w.view()->refreshAfterExternalEdit();
         CHECK(ed.doc().paragraphs[1].style.empty());
+
+        // O olho do painel de personagens esconde e mostra as fotos, e lembra a escolha.
+        QToolButton* eye = nullptr;
+        for (QToolButton* b : w.findChildren<QToolButton*>("botaoPainel"))
+            if (b->property("icone") == "olho") eye = b;
+        CHECK(eye);
+        if (eye) {
+            eye->click();
+            CHECK(eye->property("icone") == "olho-fechado" && !QSettings().value("showAvatars").toBool());
+            eye->click();
+            CHECK(eye->property("icone") == "olho" && QSettings().value("showAvatars").toBool());
+            QSettings().remove("showAvatars");
+        }
         // O botão também liga; o arquivo guarda a ênfase e a devolve ao abrir.
         ed.setCursor({1, 0});
         ed.setCursor({1, 3}, true);

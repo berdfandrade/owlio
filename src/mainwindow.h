@@ -132,6 +132,7 @@ private:
     QAction* dualAct_ = nullptr;
     QAction* boldAct_ = nullptr;
     QAction* italicAct_ = nullptr;
+    QAction* underlineAct_ = nullptr;
     QAction* sceneNumsAct_ = nullptr;
     QAction* sidebarAct_ = nullptr;
     QAction* themeToggleAct_ = nullptr;

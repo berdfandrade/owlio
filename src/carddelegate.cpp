@@ -65,14 +65,17 @@ void CardDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
         QRectF sr(x, tr.bottom() + 2, w, sm.height());
         p->drawText(sr, Qt::AlignLeft | Qt::AlignVCenter, sm.elidedText(subtitle, Qt::ElideRight, w));
     } else {
-        // Avatar: foto do personagem ou iniciais.
-        const double d = card.height() - 12;
-        QRectF av(card.left() + 8, card.top() + 6, d, d);
-        avatars::draw(*p, av, title, idx.data(kAvatarRole).toByteArray().toStdString());
+        // Avatar: foto do personagem ou iniciais (escondível pelo olho do painel).
+        double x = card.left() + 12;
+        if (showAvatars_) {
+            const double d = card.height() - 12;
+            QRectF av(card.left() + 8, card.top() + 6, d, d);
+            avatars::draw(*p, av, title, idx.data(kAvatarRole).toByteArray().toStdString());
+            x = av.right() + 10;
+        }
 
         QFontMetricsF sm(small);
         const double bw = sm.horizontalAdvance(badge);
-        const double x = av.right() + 10;
         const double w = card.right() - 12 - bw - 8 - x;
         QFontMetricsF tm(bold);
         p->setFont(bold);

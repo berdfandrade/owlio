@@ -97,7 +97,7 @@ docs/                 screenshots/, the_last_show.pdf, this map
 
 | File | Purpose | Tokens |
 |------|---------|--------|
-| document.h | `Element`, `Paragraph` (text plus per-letter `style`: `kBold` / `kItalic`; edit through its `insert`/`erase`/`replace`/`append`), `CharacterInfo`, `Document`, helpers | 923 |
+| document.h | `Element`, `Paragraph` (text plus per-letter `style`: `kBold` / `kItalic` / `kUnderline`; edit through its `insert`/`erase`/`replace`/`append`), `CharacterInfo`, `Document`, helpers | 923 |
 | document.cpp | element names, setters, UTF conversion, `dualSides` | 2207 |
 
 **Exports**:

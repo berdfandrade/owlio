@@ -727,6 +727,18 @@ static void testEmphasis() {
     CHECK(headingBack.paragraphs[0].type == Element::SceneHeading && headingBack.paragraphs[0].text == U"INT. CASA - DIA");
     CHECK(headingBack.paragraphs[0].styleAt(0) == kBold && headingBack.paragraphs[0].styleAt(14) == kBold);
 
+    // Sublinhado: _assim_, combinável com os outros; "____" de assinatura e nome_de_arquivo ficam texto.
+    Document under = parseFountain("INT. CASA - DIA\n\nUm _aviso_ e _**alerta**_.\n\nAssine: ____ ou arquivo_final.\n");
+    CHECK(under.paragraphs[1].text == U"Um aviso e alerta.");
+    CHECK(styles(under.paragraphs[1]) == "000444440005555550");
+    CHECK(under.paragraphs[2].text == U"Assine: ____ ou arquivo_final." && under.paragraphs[2].style.empty());
+    const Document underBack = parseFountain(writeFountain(under));
+    CHECK(underBack.paragraphs[1].text == under.paragraphs[1].text && underBack.paragraphs[1].style == under.paragraphs[1].style);
+    CHECK(underBack.paragraphs[2].text == under.paragraphs[2].text && underBack.paragraphs[2].style.empty());
+    const Document underFdx = parseFdx(writeFdx(under));
+    CHECK(underFdx.paragraphs[1].style == under.paragraphs[1].style);
+    CHECK(writeFdx(under).find("<Text Style=\"Bold+Underline\">alerta</Text>") != std::string::npos);
+
     // FDX: um <Text Style="..."> por trecho, e de volta igual.
     const std::string fdx = writeFdx(d);
     CHECK(fdx.find("<Text Style=\"Italic\">olha</Text>") != std::string::npos);
@@ -735,7 +747,7 @@ static void testEmphasis() {
     CHECK(fdxBack.paragraphs[1].text == d.paragraphs[1].text && fdxBack.paragraphs[1].style == d.paragraphs[1].style);
     const Document fd = parseFdx("<FinalDraft><Content><Paragraph Type=\"Action\"><Text>Ana </Text>"
                                  "<Text Style=\"Bold+Underline\">grita</Text></Paragraph></Content></FinalDraft>");
-    CHECK(fd.paragraphs[0].text == U"Ana grita" && styles(fd.paragraphs[0]) == "000011111");
+    CHECK(fd.paragraphs[0].text == U"Ana grita" && styles(fd.paragraphs[0]) == "000055555");
 }
 
 static void testPaper() {

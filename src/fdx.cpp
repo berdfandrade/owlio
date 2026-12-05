@@ -113,10 +113,13 @@ std::string writeFdx(const Document& doc) {
             const unsigned char st = p.styleAt(static_cast<int>(a));
             size_t b = a + 1;
             while (b < p.text.size() && p.styleAt(static_cast<int>(b)) == st) ++b;
+            std::string styleAttr;
+            static const std::pair<unsigned char, const char*> kStyles[] = {
+                {kBold, "Bold"}, {kItalic, "Italic"}, {kUnderline, "Underline"}};
+            for (const auto& [bit, name] : kStyles)
+                if (st & bit) styleAttr += (styleAttr.empty() ? "" : "+") + std::string(name);
             o << "      <Text";
-            if (st == (kBold | kItalic)) o << " Style=\"Bold+Italic\"";
-            else if (st == kBold) o << " Style=\"Bold\"";
-            else if (st == kItalic) o << " Style=\"Italic\"";
+            if (!styleAttr.empty()) o << " Style=\"" << styleAttr << "\"";
             o << ">" << xmlEscape(u32ToUtf8(p.text.substr(a, b - a))) << "</Text>\n";
             a = b;
         }
@@ -230,11 +233,12 @@ Document parseFdx(const std::string& xml) {
             if (body[te - 1] == '/') { t = te + 1; continue; }
             size_t tc = body.find("</Text>", te);
             if (tc == std::string::npos) break;
-            // Style="Bold+Italic+Underline": vale o negrito e o itálico.
+            // Style="Bold+Italic+Underline" (o Final Draft tem outros, como AllCaps, que não entram).
             const std::string styleAttr = attribute(body.substr(t, te - t + 1), "Style");
             unsigned char st = kPlain;
             if (styleAttr.find("Bold") != std::string::npos) st |= kBold;
             if (styleAttr.find("Italic") != std::string::npos) st |= kItalic;
+            if (styleAttr.find("Underline") != std::string::npos) st |= kUnderline;
             para.insert(static_cast<int>(para.text.size()), utf8ToU32(xmlUnescape(body.substr(te + 1, tc - te - 1))), st);
             t = tc + 7;
         }

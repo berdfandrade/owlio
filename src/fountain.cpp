@@ -335,58 +335,58 @@ BeatBoard readBoard(const std::string& src) {
 }  // namespace
 
 namespace {
-// Ênfase do Fountain: *itálico*, **negrito**, ***os dois***; "\*" é um asterisco de verdade. Cada
-// sequência de asteriscos liga ou desliga a ênfase correspondente; uma que não fecha no mesmo
-// parágrafo fica como texto (como em "5 * 3").
-unsigned char markerStyle(int stars) { return stars == 1 ? kItalic : stars == 2 ? kBold : kBold | kItalic; }
-
+// Ênfase do Fountain: *itálico*, **negrito**, ***os dois*** e _sublinhado_; "\*" e "\_" são o
+// caractere de verdade. Cada marcador liga ou desliga a ênfase correspondente; um que não fecha no
+// mesmo parágrafo fica como texto (como em "5 * 3"). "___" (linha de assinatura) é sempre texto.
 void readEmphasis(Paragraph& p) {
-    if (p.text.find(U'*') == std::u32string::npos) return;
+    if (p.text.find_first_of(U"*_") == std::u32string::npos) return;
     struct Piece {
         char32_t c = 0;
-        int stars = 0;  // > 0: uma sequência de asteriscos
+        int run = 0;              // > 0: uma sequência de marcadores iguais
+        unsigned char toggle = 0; // a ênfase que ela liga ou desliga
         bool literal = false;
     };
     std::vector<Piece> pieces;
     const std::u32string& t = p.text;
     for (size_t i = 0; i < t.size(); ++i) {
-        if (t[i] == U'\\' && i + 1 < t.size() && t[i + 1] == U'*') {
-            pieces.push_back({U'*', 0, true});
+        const char32_t c = t[i];
+        if (c == U'\\' && i + 1 < t.size() && (t[i + 1] == U'*' || t[i + 1] == U'_')) {
+            pieces.push_back({t[i + 1], 0, 0, true});
             ++i;
-        } else if (t[i] == U'*') {
+        } else if (c == U'*' || c == U'_') {
             size_t j = i;
-            while (j < t.size() && t[j] == U'*') ++j;
+            while (j < t.size() && t[j] == c) ++j;
             const int n = static_cast<int>(j - i);
-            pieces.push_back({U'*', n, n > 3});
+            const unsigned char toggle = c == U'_' ? kUnderline : n == 1 ? kItalic : n == 2 ? kBold : kBold | kItalic;
+            pieces.push_back({c, n, toggle, c == U'_' ? n > 1 : n > 3});
             i = j - 1;
         } else {
-            pieces.push_back({t[i], 0, false});
+            pieces.push_back({c, 0, 0, false});
         }
     }
-    // A ênfase que sobra aberta no fim: a sequência que a abriu vira texto, e a conta recomeça.
+    // A ênfase que sobra aberta no fim: o marcador que a abriu vira texto, e a conta recomeça.
     for (size_t guard = 0; guard <= pieces.size(); ++guard) {
         unsigned char state = 0;
-        int openedBy[4] = {-1, -1, -1, -1};
+        int openedBy[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
         for (size_t k = 0; k < pieces.size(); ++k) {
-            if (!pieces[k].stars || pieces[k].literal) continue;
-            const unsigned char m = markerStyle(pieces[k].stars);
-            for (unsigned char bit : {kBold, kItalic})
-                if ((m & bit) && !(state & bit)) openedBy[bit] = static_cast<int>(k);
-            state ^= m;
+            if (!pieces[k].run || pieces[k].literal) continue;
+            for (unsigned char bit : {kBold, kItalic, kUnderline})
+                if ((pieces[k].toggle & bit) && !(state & bit)) openedBy[bit] = static_cast<int>(k);
+            state ^= pieces[k].toggle;
         }
         if (!state) break;
-        for (unsigned char bit : {kBold, kItalic})
+        for (unsigned char bit : {kBold, kItalic, kUnderline})
             if ((state & bit) && openedBy[bit] >= 0) pieces[openedBy[bit]].literal = true;
     }
     std::u32string text;
     std::vector<unsigned char> style;
     unsigned char state = 0;
     for (const Piece& pc : pieces) {
-        if (pc.stars && !pc.literal) {
-            state ^= markerStyle(pc.stars);
+        if (pc.run && !pc.literal) {
+            state ^= pc.toggle;
             continue;
         }
-        const int n = pc.stars ? pc.stars : 1;
+        const int n = pc.run ? pc.run : 1;
         text.append(n, pc.c);
         style.insert(style.end(), n, state);
     }
@@ -407,20 +407,28 @@ std::u32string marked(const Paragraph& p, bool escape) {
         while (b < n && isSpace(p.text[b])) ++b;
         if (a >= 0 && b < n && p.styleAt(a) == p.styleAt(b)) eff[i] = p.styleAt(a);
     }
-    auto marker = [](unsigned char toggle) {
-        return toggle == kItalic ? std::u32string(U"*") : toggle == kBold ? std::u32string(U"**") : std::u32string(U"***");
+    auto stars = [](unsigned char bits) {
+        bits &= kBold | kItalic;
+        return bits == kItalic ? std::u32string(U"*") : bits == kBold ? std::u32string(U"**")
+               : bits ? std::u32string(U"***") : std::u32string();
     };
     std::u32string out;
     unsigned char cur = kPlain;
+    // Fecha o que acaba antes de abrir o que começa: _**assim**_.
+    auto change = [&](unsigned char next) {
+        const unsigned char off = cur & ~next, on = next & ~cur;
+        out += stars(off);
+        if (off & kUnderline) out += U'_';
+        if (on & kUnderline) out += U'_';
+        out += stars(on);
+        cur = next;
+    };
     for (int i = 0; i < n; ++i) {
-        if (eff[i] != cur) {
-            out += marker(cur ^ eff[i]);
-            cur = eff[i];
-        }
-        if (escape && p.text[i] == U'*') out += U'\\';
+        if (eff[i] != cur) change(eff[i]);
+        if (escape && (p.text[i] == U'*' || p.text[i] == U'_')) out += U'\\';
         out += p.text[i];
     }
-    if (cur) out += marker(cur);
+    change(kPlain);
     return out;
 }
 
