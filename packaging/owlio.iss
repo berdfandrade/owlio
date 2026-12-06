@@ -72,3 +72,23 @@ Root: HKA; Subkey: "Software\Classes\Applications\owlio.exe\SupportedTypes"; Val
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Atualização de dentro do Owlio: instala em silêncio com /RELAUNCH=1 e abre o programa de novo, no
+; roteiro que estava aberto (/OPEN=caminho), como o usuário (não como administrador).
+Filename: "{app}\{#AppExe}"; Parameters: "{code:ReopenParams}"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;
+
+function ReopenParams(Param: String): String;
+var
+  F: String;
+begin
+  F := ExpandConstant('{param:OPEN|}');
+  if F = '' then
+    Result := ''
+  else
+    Result := '-- "' + F + '"';
+end;

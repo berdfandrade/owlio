@@ -27,6 +27,7 @@ public:
     bool keepBackups() const;
     bool versionsFullScreen() const;
     bool reopenLastScript() const;
+    bool checkUpdates() const;
     QString interfaceFont() const;  // vazio = padrão
     double interfaceFontSize() const;
     QString scriptFont() const;  // vazio = automática
@@ -42,6 +43,7 @@ private:
     QStackedWidget* pages_;
     QComboBox* language_;
     QCheckBox* reopen_;
+    QCheckBox* updates_;
     QComboBox* script_;
     QComboBox* theme_;
     QComboBox* uiFont_;

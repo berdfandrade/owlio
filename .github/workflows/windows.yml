@@ -2,7 +2,8 @@
 # Em todo PR: confere que compila e empacota; o instalador e o .msix ficam nos artefatos da execução.
 # O .msix não entra na release do GitHub: ele vai para o Partner Center (docs/MICROSOFT_STORE.md).
 # Numa tag v*: assina o owlio.exe e o instalador pela SignPath Foundation (quando o segredo
-# SIGNPATH_API_TOKEN existe) e publica o instalador numa release do GitHub.
+# SIGNPATH_API_TOKEN existe) e publica o instalador numa release do GitHub, com o SHA256SUMS.txt
+# que a atualização de dentro do Owlio confere antes de instalar.
 # Configuração da SignPath: docs/CODE_SIGNING.md.
 name: Windows installer
 
@@ -66,6 +67,9 @@ jobs:
           Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
           $p = Start-Process dist\bin\owlio.exe -ArgumentList "--export-pdf","$env:RUNNER_TEMP\check.pdf","examples\$((Get-ChildItem examples -Filter *.fountain)[0].Name)" -PassThru -Wait
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\check.pdf")) { throw "owlio.exe did not run from dist" }
+          # O aviso de atualização fala com o GitHub por HTTPS: o plugin de TLS do Qt tem que ter ido junto.
+          $u = Start-Process dist\bin\owlio.exe -ArgumentList "--check-updates" -PassThru -Wait
+          if ($u.ExitCode -ne 0) { throw "owlio.exe could not reach GitHub over HTTPS (TLS plugin missing?)" }
 
       # O owlio.exe é assinado antes de entrar no instalador; o instalador, depois.
       - name: Upload owlio.exe for signing
@@ -133,10 +137,47 @@ jobs:
             "$f signed by $($s.SignerCertificate.Subject)"
           }
 
+      # O Owlio confere o instalador baixado contra esta lista antes de rodá-lo (src/updater.cpp).
+      # Vem depois da assinatura, que muda o arquivo.
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem packaging\Output\*.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Set-Content packaging\Output\SHA256SUMS.txt -Encoding ascii
+          Get-Content packaging\Output\SHA256SUMS.txt
+
+      # O que a atualização de dentro do Owlio faz: instala em silêncio e abre o programa de novo no
+      # roteiro que estava aberto. Depois, por cima de si mesma (a atualização de verdade) e desinstala.
+      - name: Check the silent update install
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem packaging\Output\*.exe)[0].FullName
+          $script = (Resolve-Path "examples\$((Get-ChildItem examples -Filter *.fountain)[0].Name)").Path
+          $app = "$env:LOCALAPPDATA\Programs\Owlio"
+          foreach ($round in 1, 2) {
+            $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER",
+                   "/CLOSEAPPLICATIONS", "/NORESTARTAPPLICATIONS", "/RELAUNCH=1", "`"/OPEN=$script`"" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "silent install failed (round $round): $($p.ExitCode)" }
+            if (-not (Test-Path "$app\bin\owlio.exe") -or -not (Test-Path "$app\unins000.exe")) { throw "not installed in $app" }
+            $proc = $null
+            for ($i = 0; $i -lt 20 -and -not $proc; $i++) {
+              Start-Sleep -Milliseconds 500
+              $proc = Get-CimInstance Win32_Process -Filter "Name = 'owlio.exe'" | Where-Object { $_.CommandLine -like "*$script*" }
+            }
+            if (-not $proc) { throw "Owlio did not reopen with the script after the update (round $round)" }
+            "round ${round}: reopened as $($proc.CommandLine)"
+            $proc | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          }
+          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -PassThru -Wait
+          if ($u.ExitCode -ne 0) { throw "uninstall failed" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Owlio-Setup-${{ steps.version.outputs.value }}
-          path: packaging/Output/*.exe
+          path: |
+            packaging/Output/*.exe
+            packaging/Output/SHA256SUMS.txt
 
       # Pacote MSIX para a Microsoft Store. Sai sem assinatura: a Store assina na publicação.
       # A identidade vem do Partner Center (docs/MICROSOFT_STORE.md); sem ela, usa valores de teste.
@@ -207,4 +248,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: packaging/Output/*.exe
+          files: |
+            packaging/Output/*.exe
+            packaging/Output/SHA256SUMS.txt

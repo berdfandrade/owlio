@@ -21,6 +21,8 @@
 #include "mainwindow.h"
 #include "speller.h"
 #include "theme.h"
+#include "updatebar.h"
+#include "updater.h"
 #include "pagepainter.h"
 #include "pixelavatar.h"
 #include <QFile>
@@ -32,6 +34,7 @@
 #include <QTemporaryDir>
 
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QStatusBar>
 #include <QDir>
 #include <QDockWidget>
@@ -42,6 +45,7 @@
 #include <QMessageBox>
 #include <QSettings>
 #include <QTimer>
+#include <functional>
 #include <QTranslator>
 
 #include "autosave.h"
@@ -1107,7 +1111,7 @@ int main(int argc, char* argv[]) {
         auto& ed = const_cast<Editor&>(w.editor());
         w.setViewMode(MainWindow::ViewMode::Script);  // um bloco anterior deixou a linha do tempo aberta
         w.activateWindow();
-        QTest::qWaitForWindowActive(&w);
+        (void)QTest::qWaitForWindowActive(&w);  // no offscreen pode não haver "ativa"; o atalho é o que importa
         w.view()->setFocus();
         ed.setCursor({1, 4});
         ed.setCursor({1, 9}, true);  // "entra"
@@ -1155,6 +1159,114 @@ int main(int argc, char* argv[]) {
         if (saved.open(QIODevice::WriteOnly)) { saved.write(text.c_str()); saved.close(); }
         CHECK(w.openFile(file) && w.editor().doc().paragraphs[1].styleAt(0) == kBold);
         QFile::remove(file);
+    }
+
+    // ---- Atualizações: versões, resposta do GitHub, download conferido pelo SHA-256 e a faixa.
+    //      Tudo com arquivos locais: nada aqui fala com a internet.
+    {
+        CHECK(Updater::isNewer("v1.2", "1.1") && Updater::isNewer("1.10", "1.9") && Updater::isNewer("1.1.1", "1.1"));
+        CHECK(!Updater::isNewer("1.1", "1.1") && !Updater::isNewer("v1.0", "1.1") && !Updater::isNewer("1.1.0", "1.1"));
+        CHECK(!Updater::isNewer("nightly", "1.1") && !Updater::isNewer("", "1.1") && Updater::isNewer("2.0", ""));
+
+        const QString gh = Updater::kDownloads;
+        const QByteArray json = QStringLiteral(
+            R"({"tag_name":"v1.2","html_url":"https://github.com/berdfandrade/owlio/releases/tag/v1.2","assets":[
+                {"name":"Owlio-Setup-1.2.exe","browser_download_url":"%1v1.2/Owlio-Setup-1.2.exe"},
+                {"name":"SHA256SUMS.txt","browser_download_url":"%1v1.2/SHA256SUMS.txt"},
+                {"name":"Owlio-Setup-evil.exe","browser_download_url":"https://example.com/Owlio-Setup-evil.exe"}]})")
+                                    .arg(gh).toUtf8();
+        const auto rel = Updater::parseRelease(json);
+        CHECK(rel && rel->version == "1.2" && rel->installerName == "Owlio-Setup-1.2.exe");
+        CHECK(rel && rel->installer.toString() == gh + "v1.2/Owlio-Setup-1.2.exe" && !rel->checksums.isEmpty());
+        CHECK(rel && rel->page.host() == "github.com");
+        // Arquivos de fora das releases do projeto, rascunhos e tags que não são versão não valem.
+        const auto foreign = Updater::parseRelease(QByteArray(json).replace(gh.toUtf8(), "https://example.com/"));
+        CHECK(foreign && foreign->installer.isEmpty() && foreign->checksums.isEmpty());
+        CHECK(!Updater::parseRelease(R"({"tag_name":"v1.3","draft":true})"));
+        CHECK(!Updater::parseRelease(R"({"tag_name":"latest"})") && !Updater::parseRelease("not json"));
+        const QByteArray sums = "ABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789  Owlio-Setup-1.2.exe\r\n"
+                                "1111111111111111111111111111111111111111111111111111111111111111 *other.exe\r\n";
+        CHECK(Updater::checksumFor(sums, "Owlio-Setup-1.2.exe") == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
+        CHECK(Updater::checksumFor(sums, "other.exe").startsWith("1111") && Updater::checksumFor(sums, "x.exe").isEmpty());
+
+        // Download de verdade, de arquivos locais que fazem o papel do GitHub.
+        QTemporaryDir site;
+        const QString base = QUrl::fromLocalFile(site.path()).toString() + "/";
+        QByteArray installer(3 * 1024 * 1024, 'x');
+        for (int i = 0; i < installer.size(); i += 4096) installer[i] = char(i / 4096);
+        auto put = [&](const QString& name, const QByteArray& data) {
+            QFile f(site.filePath(name));
+            if (f.open(QIODevice::WriteOnly)) f.write(data);
+        };
+        put("Owlio-Setup-99.0.exe", installer);
+        const QByteArray goodHash = QCryptographicHash::hash(installer, QCryptographicHash::Sha256).toHex();
+        auto releaseJson = [&](const QString& sumsName) {
+            return QStringLiteral(R"({"tag_name":"v99.0","html_url":"https://github.com/berdfandrade/owlio/releases/tag/v99.0",
+                "assets":[{"name":"Owlio-Setup-99.0.exe","browser_download_url":"%1Owlio-Setup-99.0.exe"},
+                          {"name":"SHA256SUMS.txt","browser_download_url":"%1%2"}]})")
+                .arg(base, sumsName)
+                .toUtf8();
+        };
+        put("good.txt", goodHash + "  Owlio-Setup-99.0.exe\n");
+        put("bad.txt", QByteArray(64, '0') + "  Owlio-Setup-99.0.exe\n");
+        auto waitFor = [](const std::function<bool()>& done, int ms = 5000) {
+            for (int t = 0; t < ms && !done(); t += 20) QTest::qWait(20);
+            return done();
+        };
+        const QString oldVersion = QApplication::applicationVersion();
+        QApplication::setApplicationVersion("1.1");
+
+        Updater up(nullptr, QUrl(), base);
+        UpdateBar bar(up);
+        auto* primary = bar.findChild<QPushButton*>("primarioBotao");
+        CHECK(bar.isHidden() && primary);
+        up.handleReleaseJson(releaseJson("good.txt"));
+        CHECK(up.state() == Updater::State::Available && up.release().version == "99.0");
+        CHECK(!bar.isHidden() && bar.findChild<QLabel*>()->text().contains("99.0"));
+        if (argc > 27) { bar.resize(900, bar.sizeHint().height()); bar.grab().save(QString::fromLocal8Bit(argv[27])); }
+        qint64 lastTotal = 0;
+        QObject::connect(&up, &Updater::progress, &up, [&](qint64, qint64 total) { lastTotal = total; });
+        up.download();
+        CHECK(up.state() == Updater::State::Downloading || up.state() == Updater::State::Ready);
+        CHECK(waitFor([&] { return up.state() == Updater::State::Ready; }));
+        QFile got(up.installerPath());
+        CHECK(got.open(QIODevice::ReadOnly) && got.readAll() == installer && lastTotal == installer.size());
+        got.close();
+        CHECK(primary && primary->text() == "Restart Now" && !bar.isHidden());
+        if (argc > 28) { bar.resize(900, bar.sizeHint().height()); bar.grab().save(QString::fromLocal8Bit(argv[28])); }
+        CHECK(!QFile::exists(up.installerPath() + ".part"));
+#ifndef Q_OS_WIN
+        CHECK(!Updater::canInstall() && !up.install(QString(), false));  // fora do Windows só avisa
+#endif
+
+        // Um hash que não bate: nada fica no disco e a faixa oferece tentar de novo.
+        Updater bad(nullptr, QUrl(), base);
+        UpdateBar badBar(bad);
+        bad.handleReleaseJson(releaseJson("bad.txt"));
+        bad.download();
+        CHECK(waitFor([&] { return bad.state() == Updater::State::Failed; }));
+        CHECK(bad.error().contains("checksum") && !QFile::exists(bad.installerPath()));
+        CHECK(!QFile::exists(bad.installerPath() + ".part"));
+        CHECK(badBar.findChild<QPushButton*>("primarioBotao")->text() == "Try Again");
+        // A lista de hashes sem o instalador também recusa.
+        put("other.txt", goodHash + "  Something-else.exe\n");
+        Updater missing(nullptr, QUrl(), base);
+        missing.handleReleaseJson(releaseJson("other.txt"));
+        missing.download();
+        CHECK(waitFor([&] { return missing.state() == Updater::State::Failed; }));
+
+        // Já na versão mais nova: nada a mostrar.
+        QApplication::setApplicationVersion("99.0");
+        Updater same(nullptr, QUrl(), base);
+        UpdateBar sameBar(same);
+        same.handleReleaseJson(releaseJson("good.txt"));
+        CHECK(same.state() == Updater::State::UpToDate && sameBar.isHidden());
+        QApplication::setApplicationVersion(oldVersion);
+        QFile::remove(up.installerPath());
+
+        // A janela tem a faixa, escondida enquanto não há novidade.
+        auto* winBar = w.findChild<UpdateBar*>();
+        CHECK(winBar && winBar->isHidden() && w.updater());
     }
 
     // ---- Papel A4: a página na tela fica mais estreita e mais alta.

@@ -4,6 +4,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDate>
+#include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -37,6 +38,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTimer>
 #include <QToolBar>
 #include <QVBoxLayout>
 
@@ -71,6 +73,8 @@
 #include "theme.h"
 #include "timeline.h"
 #include "titlepagedialog.h"
+#include "updatebar.h"
+#include "updater.h"
 #include "versionbrowser.h"
 
 namespace {
@@ -156,7 +160,27 @@ MainWindow::MainWindow() {
     stack_->addWidget(board_);
     beats_ = new BeatBoardView(&editor_, this);
     stack_->addWidget(beats_);
-    setCentralWidget(stack_);
+    // Faixa de atualização em cima das telas (escondida até haver novidade).
+    updater_ = new Updater(this);
+    updateBar_ = new UpdateBar(*updater_);
+    auto* central = new QWidget;
+    auto* centralLayout = new QVBoxLayout(central);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(updateBar_);
+    centralLayout->addWidget(stack_, 1);
+    setCentralWidget(central);
+    connect(updateBar_, &UpdateBar::restartRequested, this, &MainWindow::installUpdate);
+    connect(updater_, &Updater::stateChanged, this, [this] {
+        const Updater::State st = updater_->state();
+        if (st == Updater::State::Checking) return;
+        if (manualUpdateCheck_) statusBar()->clearMessage();
+        if (manualUpdateCheck_ && st == Updater::State::UpToDate)
+            statusBar()->showMessage(tr("You have the latest version of Owlio (%1).").arg(QApplication::applicationVersion()), 5000);
+        else if (manualUpdateCheck_ && st == Updater::State::Idle && !updater_->error().isEmpty())
+            statusBar()->showMessage(tr("Could not check for updates: %1").arg(updater_->error()), 6000);
+        manualUpdateCheck_ = false;
+    });
     setAcceptDrops(true);
     dropHint_ = new QLabel(tr("Drop to open the script"), this);
     dropHint_->setObjectName("avisoSoltar");
@@ -560,6 +584,16 @@ void MainWindow::buildActions() {
     QMenu* help = menuBar()->addMenu(tr("&Help"));
     iconAction(help->addAction(tr("&Keyboard Shortcuts"), this, &MainWindow::showShortcuts), "teclado")
         ->setShortcut(QKeySequence::HelpContents);
+    iconAction(help->addAction(tr("Check for &Updates..."), this, [this] {
+        // Já baixando ou pronta: a faixa diz em que pé está.
+        if (updater_->state() == Updater::State::Downloading || updater_->state() == Updater::State::Ready) {
+            updateBar_->show();
+            return;
+        }
+        manualUpdateCheck_ = true;
+        statusBar()->showMessage(tr("Checking for updates…"));
+        updater_->check();
+    }), "atualizar");
     iconAction(help->addAction(tr("&About Owlio"), this, &MainWindow::about), "sobre")
         ->setMenuRole(QAction::AboutRole);
 
@@ -1144,6 +1178,7 @@ void MainWindow::showSettings() {
     view_->setSpellCheck(dlg.spellCheck());
     view_->setSpellLanguage(spellLanguageFrom(dlg.spellLanguage()));
     s.setValue("reopenLast", dlg.reopenLastScript());
+    s.setValue("updates/auto", dlg.checkUpdates());
     s.setValue("uiFont", dlg.interfaceFont());
     s.setValue("uiFontSize", dlg.interfaceFontSize());
     applySaveSettings();
@@ -1450,8 +1485,34 @@ void MainWindow::dropEvent(QDropEvent* e) {
     });
 }
 
+void MainWindow::startUpdateChecks() {
+    QSettings s;
+    if (!s.value("updates/auto", true).toBool()) return;
+    const QDateTime last = s.value("updates/lastCheck").toDateTime();
+    if (last.isValid() && last.secsTo(QDateTime::currentDateTime()) < 20 * 3600) return;  // uma vez por dia
+    QTimer::singleShot(4000, this, [this] {
+        QSettings().setValue("updates/lastCheck", QDateTime::currentDateTime());
+        updater_->check();
+    });
+}
+
+// "Reiniciar agora": salva, roda o instalador em silêncio e fecha; o instalador abre o Owlio de novo
+// no mesmo roteiro.
+void MainWindow::installUpdate() {
+    if (!maybeSave()) return;
+    if (!updater_->install(path_, true)) {
+        QMessageBox::warning(this, tr("Update"), tr("Owlio could not start the installer. Download it from the website."));
+        return;
+    }
+    installingUpdate_ = true;
+    editor_.markSaved();  // já salvo ou descartado: não perguntar de novo ao fechar
+    close();
+}
+
 void MainWindow::closeEvent(QCloseEvent* e) {
     if (!maybeSave()) { e->ignore(); return; }
+    // Atualização baixada e não instalada: instala agora, em silêncio, sem reabrir.
+    if (!installingUpdate_ && updater_->state() == Updater::State::Ready) updater_->install(QString(), false);
     clearRecovery();  // fechamento normal: nada a recuperar
     QSettings s;
     s.setValue("geometry", saveGeometry());

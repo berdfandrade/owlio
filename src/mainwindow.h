@@ -14,6 +14,8 @@ class QDockWidget;
 class QToolButton;
 class QPagedPaintDevice;
 class ScriptView;
+class Updater;
+class UpdateBar;
 class SceneBoard;
 class BeatBoardView;
 class RelationMapView;
@@ -47,6 +49,10 @@ public:
     bool sidebarVisible() const;
     void setSidebarVisible(bool visible);  // os painéis de cenas e de personagens juntos
     QAction* sidebarAction() const { return sidebarAct_; }
+    // Confere atualizações uma vez por dia (se ligado nas configurações), alguns segundos depois de abrir.
+    void startUpdateChecks();
+    Updater* updater() const { return updater_; }
+
 
 protected:
     void closeEvent(QCloseEvent* e) override;
@@ -83,6 +89,7 @@ private slots:
 
 private:
     void buildActions();
+    void installUpdate();
     bool maybeSave();
     bool writeTo(const QString& path, bool quiet = false);
     std::string serialize(const QString& path) const;
@@ -130,6 +137,10 @@ private:
     QLabel* wordLabel_ = nullptr;
     QList<QAction*> elementActions_;
     QAction* dualAct_ = nullptr;
+    Updater* updater_ = nullptr;
+    UpdateBar* updateBar_ = nullptr;
+    bool manualUpdateCheck_ = false;  // pedida pelo menu: responde mesmo quando não há novidade
+    bool installingUpdate_ = false;
     QAction* boldAct_ = nullptr;
     QAction* italicAct_ = nullptr;
     QAction* underlineAct_ = nullptr;

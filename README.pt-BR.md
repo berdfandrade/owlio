@@ -146,6 +146,8 @@ Para forçar um tema numa execução: `./run.sh --theme dark`.
 
 Cada [versão](https://github.com/berdfandrade/owlio/releases) traz um instalador para Windows (`Owlio-Setup-<versão>.exe`). Ele instala para o usuário atual sem pedir administrador, cria atalho no menu Iniciar (e na área de trabalho, se você quiser) e pode abrir arquivos `.fountain` e `.fdx` com o Owlio. Os instaladores estão passando a ser assinados de graça pela SignPath Foundation (veja a [política de assinatura](docs/CODE_SIGNING.md)). Até sair uma versão assinada, o SmartScreen do Windows pode avisar de editor desconhecido: clique em **Mais informações → Executar assim mesmo**.
 
+**Atualizações de dentro do Owlio.** Uma vez por dia, o Owlio pergunta ao GitHub qual é a versão mais recente (Ajuda › Procurar atualizações faz isso na hora; dá para desligar em Configurações › Geral). Quando há versão nova, uma faixa no topo da janela avisa. Com o instalador do Windows, **Atualizar** baixa em segundo plano, com barra de progresso, enquanto você continua escrevendo; confere o arquivo contra o `SHA256SUMS.txt` publicado na versão; e instala quando você fechar o Owlio, ou na hora com **Reiniciar agora**: o Owlio salva, instala em silêncio e abre de novo no mesmo roteiro em poucos segundos. No Linux, na versão da Store ou numa compilação local, a faixa só leva à página da versão. A conferência não envia nada além do próprio pedido (com o identificador `Owlio/<versão>`).
+
 Uma versão na Microsoft Store, que o Windows instala sem nenhum aviso, está a caminho; o workflow já gera o pacote MSIX dela (veja [publicação na Microsoft Store](docs/MICROSOFT_STORE.md)).
 
 ## Compilar
@@ -171,6 +173,7 @@ Linha de comando:
 
 ```bash
 ./run.sh roteiro.fountain --export-pdf roteiro.pdf
+./run.sh --check-updates   # pergunta ao GitHub a versão mais recente e sai
 ```
 
 ## Testes

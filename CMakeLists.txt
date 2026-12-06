@@ -28,7 +28,7 @@ add_executable(owlio_tests tests/tests.cpp)
 target_link_libraries(owlio_tests PRIVATE owlio_core)
 
 # Interface gráfica em Qt 6.
-find_package(Qt6 REQUIRED COMPONENTS Widgets PrintSupport Svg LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Widgets PrintSupport Svg Network LinguistTools)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
@@ -59,10 +59,12 @@ set(UI_SOURCES
   src/imageio.cpp src/imageio.h
   src/plaintext.h
   src/spellfixdialog.cpp src/spellfixdialog.h
+  src/updater.cpp src/updater.h
+  src/updatebar.cpp src/updatebar.h
   resources/owlio.qrc
   resources/dict.qrc
 )
-set(UI_LIBS owlio_core Qt6::Widgets Qt6::PrintSupport Qt6::Svg)
+set(UI_LIBS owlio_core Qt6::Widgets Qt6::PrintSupport Qt6::Svg Qt6::Network)
 
 add_executable(owlio src/main.cpp ${UI_SOURCES})
 target_link_libraries(owlio PRIVATE ${UI_LIBS})

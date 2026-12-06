@@ -308,3 +308,10 @@ QToolButton#alternarLinha {
 }
 QToolButton#alternarLinha:hover { background: @hover; }
 QToolButton#alternarLinha:checked { background: @selected; border-color: @accent; color: @accent; }
+
+/* Faixa de atualização no topo da janela */
+QFrame#faixaAtualizacao { background: @selected; border-bottom: 1px solid @border; }
+QFrame#faixaAtualizacao QLabel { color: @text; background: transparent; }
+QFrame#faixaAtualizacao QPushButton#primarioBotao { padding: 4px 14px; min-height: 0; }
+QProgressBar#progressoAtualizacao { background: @border; border: none; border-radius: 3px; }
+QProgressBar#progressoAtualizacao::chunk { background: @accent; border-radius: 3px; }

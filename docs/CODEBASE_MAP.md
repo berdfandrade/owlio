@@ -186,6 +186,8 @@ Font: first installed of Courier Prime, Courier Final Draft, …, Nimbus Mono PS
 | settingsdialog.cpp | paged settings: language, reopen last, theme, interface font/size, conventions, page font, scene numbers, autosave, backups | 1702 |
 | synopsisdialog.cpp | scene synopsis: heading, page, length, cast, word count, Ctrl+Enter | — |
 | dictionarydialog.cpp | the script dictionary word list | — |
+| updater.cpp | asks the GitHub API for the latest release, downloads the Windows installer (progress, 400 MB cap), checks it against the release's `SHA256SUMS.txt`, runs it silently with `/RELAUNCH=1 /OPEN=<script>` | — |
+| updatebar.cpp | bar at the top of the window that follows the `Updater`: available, downloading, ready (Restart Now), failed | — |
 | spellfixdialog.cpp | Edit › Correct Spelling: one row per misspelled word (check to fix, Add to Dictionary), story words unchecked, Portuguese/English switch | — |
 
 Dialogs read the editor via `const Editor&` and expose getters; `MainWindow` applies results.

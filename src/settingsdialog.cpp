@@ -76,8 +76,13 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
 
     reopen_ = new QCheckBox(tr("Reopen the last script when Owlio starts"));
     reopen_->setChecked(settings.value("reopenLast", false).toBool());
+    updates_ = new QCheckBox(tr("Check for updates automatically"));
+    updates_->setChecked(settings.value("updates/auto", true).toBool());
+    updates_->setToolTip(tr("Once a day, Owlio asks GitHub for the latest version. Nothing is downloaded "
+                            "until you choose to update."));
     auto* startForm = makeForm();
     startForm->addRow(QString(), reopen_);
+    startForm->addRow(QString(), updates_);
 
     // ================= Aparência
     theme_ = new QComboBox;
@@ -359,6 +364,7 @@ int SettingsDialog::autosaveMinutes() const { return autosave_->currentData().to
 bool SettingsDialog::keepBackups() const { return backups_->isChecked(); }
 bool SettingsDialog::versionsFullScreen() const { return versionsFull_->isChecked(); }
 bool SettingsDialog::reopenLastScript() const { return reopen_->isChecked(); }
+bool SettingsDialog::checkUpdates() const { return updates_->isChecked(); }
 QString SettingsDialog::interfaceFont() const { return uiFont_->currentData().toString(); }
 double SettingsDialog::interfaceFontSize() const { return uiSize_->value(); }
 QString SettingsDialog::scriptFont() const { return scriptFont_->currentData().toString(); }

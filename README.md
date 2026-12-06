@@ -173,6 +173,8 @@ It also follows the keyboard-first flow screenwriters know from tools like Final
 
 A Windows installer (`Owlio-Setup-<version>.exe`) is attached to every [release](https://github.com/berdfandrade/owlio/releases). It installs for the current user without asking for administrator rights, adds Start menu and optional desktop shortcuts, and can open `.fountain` and `.fdx` files with Owlio. Release installers are being moved to free code signing through SignPath Foundation (see the [code signing policy](docs/CODE_SIGNING.md)). Until a signed release is out, Windows SmartScreen may warn about an unknown publisher: choose **More info → Run anyway**.
 
+**Updates from inside Owlio.** Once a day, Owlio asks GitHub for the latest release (Help › Check for Updates does it on demand; turn it off in Settings › General). When there is a new version, a bar at the top of the window says so. With the Windows installer, **Update** downloads it in the background with a progress bar while you keep writing, checks it against the `SHA256SUMS.txt` published with the release, and then installs it when you close Owlio, or right away with **Restart Now**: Owlio saves, installs silently and opens again on the same script a few seconds later. On Linux, in the Store version or in a local build, the bar only links to the release. The check sends nothing but the request itself (with an `Owlio/<version>` user agent).
+
 A Microsoft Store version, which Windows installs without any warning, is on the way; the workflow already builds its MSIX package (see [publishing on the Microsoft Store](docs/MICROSOFT_STORE.md)).
 
 ## Building
@@ -210,6 +212,7 @@ cmake --build build -j
 ./run.sh script.fountain --export-pdf script.pdf  # export without opening a window
 ./run.sh --theme dark                             # force the dark theme for this run (or light)
 ./run.sh --language pt_BR                         # Portuguese interface for this run
+./run.sh --check-updates                          # ask GitHub for the latest version and quit
 ```
 
 ## Tests

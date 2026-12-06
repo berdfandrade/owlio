@@ -1406,6 +1406,30 @@ Todas as deixas de %2 passam a ser de %1, e esta ficha substitui a dele.</transl
         <source>Bold / italic / underline on the selection, or on what you type next</source>
         <translation>Negrito / itálico / sublinhado na seleção, ou no que você digitar em seguida</translation>
     </message>
+    <message>
+        <source>You have the latest version of Owlio (%1).</source>
+        <translation>Você já tem a versão mais recente do Owlio (%1).</translation>
+    </message>
+    <message>
+        <source>Could not check for updates: %1</source>
+        <translation>Não foi possível procurar atualizações: %1</translation>
+    </message>
+    <message>
+        <source>Check for &amp;Updates...</source>
+        <translation>Procurar &amp;atualizações...</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>Procurando atualizações…</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Atualização</translation>
+    </message>
+    <message>
+        <source>Owlio could not start the installer. Download it from the website.</source>
+        <translation>O Owlio não conseguiu iniciar o instalador. Baixe-o pelo site.</translation>
+    </message>
 </context>
 <context>
     <name>PixelAvatarDialog</name>
@@ -2698,6 +2722,14 @@ Escreva um cabeçalho (INT. ou EXT.) no roteiro e ele aparece aqui como cartão.
         <source>A4 keeps the same margins and line width as US Letter and fits 4 more lines on each page, so the page count can change. Only monospaced fonts keep the industry layout: the page is always set at 12 points, 10 characters per inch, whatever font you pick.</source>
         <translation>O A4 mantém as margens e a largura das linhas do papel Carta e cabe 4 linhas a mais em cada página, então o número de páginas pode mudar. Só fontes monoespaçadas mantêm o padrão da indústria: a página é sempre composta em 12 pontos, 10 caracteres por polegada, qualquer que seja a fonte.</translation>
     </message>
+    <message>
+        <source>Check for updates automatically</source>
+        <translation>Procurar atualizações automaticamente</translation>
+    </message>
+    <message>
+        <source>Once a day, Owlio asks GitHub for the latest version. Nothing is downloaded until you choose to update.</source>
+        <translation>Uma vez por dia, o Owlio pergunta ao GitHub qual é a versão mais recente. Nada é baixado até você escolher atualizar.</translation>
+    </message>
 </context>
 <context>
     <name>SheetPreview</name>
@@ -3416,6 +3448,80 @@ E-mail</translation>
     <message>
         <source>Type a title to create the title page.</source>
         <translation>Digite um título para criar a página de rosto.</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateBar</name>
+    <message>
+        <source>Hide</source>
+        <translation>Esconder</translation>
+    </message>
+    <message>
+        <source>Downloading Owlio %1… %2 of %3 MB</source>
+        <translation>Baixando o Owlio %1… %2 de %3 MB</translation>
+    </message>
+    <message>
+        <source>Owlio %1 is available.</source>
+        <translation>O Owlio %1 está disponível.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Atualizar</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Baixar</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novidades</translation>
+    </message>
+    <message>
+        <source>Downloading Owlio %1…</source>
+        <translation>Baixando o Owlio %1…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Owlio %1 is ready. It installs when you close Owlio, or now in a few seconds.</source>
+        <translation>O Owlio %1 está pronto. Ele é instalado quando você fechar o Owlio, ou agora, em poucos segundos.</translation>
+    </message>
+    <message>
+        <source>Restart Now</source>
+        <translation>Reiniciar agora</translation>
+    </message>
+    <message>
+        <source>The update could not be downloaded: %1</source>
+        <translation>Não foi possível baixar a atualização: %1</translation>
+    </message>
+    <message>
+        <source>Try Again</source>
+        <translation>Tentar de novo</translation>
+    </message>
+    <message>
+        <source>Download from the Website</source>
+        <translation>Baixar pelo site</translation>
+    </message>
+</context>
+<context>
+    <name>Updater</name>
+    <message>
+        <source>GitHub sent an answer Owlio does not understand.</source>
+        <translation>O GitHub mandou uma resposta que o Owlio não entende.</translation>
+    </message>
+    <message>
+        <source>This release has no installer to download.</source>
+        <translation>Esta versão não tem instalador para baixar.</translation>
+    </message>
+    <message>
+        <source>The release does not list a checksum for the installer.</source>
+        <translation>A versão não traz o código de conferência (SHA-256) do instalador.</translation>
+    </message>
+    <message>
+        <source>The downloaded file does not match the release checksum.</source>
+        <translation>O arquivo baixado não confere com o código (SHA-256) publicado na versão.</translation>
     </message>
 </context>
 <context>

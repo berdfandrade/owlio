@@ -39,7 +39,7 @@ struct Paragraph {
         : type(t), text(std::move(tx)), synopsis(std::move(syn)) {}
 
     unsigned char styleAt(int i) const {
-        return i >= 0 && i < static_cast<int>(style.size()) ? style[i] : kPlain;
+        return i >= 0 && i < static_cast<int>(style.size()) ? style[i] : static_cast<unsigned char>(kPlain);
     }
     bool styled() const;                                         // alguma letra com ênfase
     void insert(int at, const std::u32string& s, unsigned char st = kPlain);
