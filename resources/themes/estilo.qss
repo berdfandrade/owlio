@@ -232,6 +232,9 @@ QListWidget#listaPalavras { background: @surface; border: 1px solid @border; bor
 QListWidget#listaPalavras::item { border-radius: 6px; padding: 5px 8px; color: @text; }
 QListWidget#listaPalavras::item:hover { background: @hover; }
 QListWidget#listaPalavras::item:selected { background: @selected; color: @text; }
+QScrollArea#rolagemCorrecoes { background: @surface; border: 1px solid @border; border-radius: 10px; }
+QWidget#listaCorrecoes { background: @surface; }
+QFrame#linhaCorrecao { background: transparent; border: none; border-bottom: 1px solid @border; }
 QListWidget#navConfig { background: transparent; padding: 0; outline: none; }
 QListWidget#navConfig::item { border-radius: 8px; padding: 0 8px; margin: 1px 0; color: @text; }
 QListWidget#navConfig::item:hover { background: @hover; }

@@ -120,6 +120,13 @@
             <numerusform>%n words corrected. Ctrl+Z undoes it.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n word(s) added to the Script Dictionary.</source>
+        <translation>
+            <numerusform>%n word added to the Script Dictionary.</numerusform>
+            <numerusform>%n words added to the Script Dictionary.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>PrintDialog</name>
@@ -175,10 +182,17 @@
 <context>
     <name>SpellFixDialog</name>
     <message numerus="yes">
-        <source>Correct %n word(s)?</source>
+        <source>%n misspelled word(s)</source>
         <translation>
-            <numerusform>Correct %n word?</numerusform>
-            <numerusform>Correct %n words?</numerusform>
+            <numerusform>%n misspelled word</numerusform>
+            <numerusform>%n misspelled words</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Correct %n Word(s)</source>
+        <translation>
+            <numerusform>Correct %n Word</numerusform>
+            <numerusform>Correct %n Words</numerusform>
         </translation>
     </message>
 </context>

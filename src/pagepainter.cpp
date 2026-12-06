@@ -59,21 +59,24 @@ void PagePainter::setPreferredFontFamily(const QString& family) {
     ++generation();
 }
 
-QRawFont PagePainter::rawFont(double ppi) {
+QRawFont PagePainter::rawFont(double ppi, unsigned char style) {
     if (fontGeneration_ != generation()) {
         fonts_.clear();
         fontGeneration_ = generation();
     }
-    int key = static_cast<int>(std::lround(ppi * 100));
+    style &= kBold | kItalic;  // o sublinhado é desenhado à parte
+    const int key = static_cast<int>(std::lround(ppi * 100)) * 4 + style;
     auto it = fonts_.find(key);
     if (it != fonts_.end()) return it->second;
     QFont f(fontFamily());
     f.setStyleHint(QFont::TypeWriter);
+    f.setBold(style & kBold);
+    f.setItalic(style & kItalic);
     f.setHintingPreference(QFont::PreferNoHinting);
     f.setPixelSize(100);
     QRawFont raw = QRawFont::fromFont(f);
     raw.setPixelSize(ppi / 6.0);  // 12 pt = 1/6 de polegada
-    if (fonts_.size() > 8) fonts_.clear();
+    if (fonts_.size() > 16) fonts_.clear();
     fonts_[key] = raw;
     return raw;
 }
@@ -137,8 +140,26 @@ void PagePainter::paintPage(QPainter& p, int pg, QPointF o, double ppi, const Ex
 
         std::u32string text = L.lineText(doc, static_cast<int>(li));
         const bool dimmed = ex.focusFrom >= 0 && (l.para < ex.focusFrom || l.para > ex.focusTo);
-        drawText(p, f, text, o.x() + l.col * charW, top + baseOff, charW,
-                 dimmed ? QColor(196, 199, 204) : ink);
+        const QColor color = dimmed ? QColor(196, 199, 204) : ink;
+        const Paragraph* para = l.para >= 0 ? &doc.paragraphs[l.para] : nullptr;
+        if (!para || para->style.empty()) {
+            drawText(p, f, text, o.x() + l.col * charW, top + baseOff, charW, color);
+        } else {
+            // Trechos de mesma ênfase, cada um na sua variante da fonte; a grade de colunas não muda.
+            for (size_t a = 0; a < text.size();) {
+                const unsigned char st = para->styleAt(l.start + static_cast<int>(a));
+                size_t b = a + 1;
+                while (b < text.size() && para->styleAt(l.start + static_cast<int>(b)) == st) ++b;
+                const QRawFont runFont = (st & (kBold | kItalic)) ? rawFont(ppi, st) : f;
+                const double x = o.x() + (l.col + a) * charW;
+                drawText(p, runFont, text.substr(a, b - a), x, top + baseOff, charW, color);
+                if (st & kUnderline) {
+                    const double thick = std::max(1.0, runFont.lineThickness());
+                    p.fillRect(QRectF(x, top + baseOff + runFont.underlinePosition(), (b - a) * charW, thick), color);
+                }
+                a = b;
+            }
+        }
 
         if (ex.spellMarks && !dimmed) {
             const double amp = std::max(1.0, ppi / 96.0), step = 2.0 * amp;

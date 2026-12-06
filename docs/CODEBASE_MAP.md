@@ -97,7 +97,7 @@ docs/                 screenshots/, the_last_show.pdf, this map
 
 | File | Purpose | Tokens |
 |------|---------|--------|
-| document.h | `Element`, `Paragraph`, `CharacterInfo`, `Document`, helpers | 923 |
+| document.h | `Element`, `Paragraph` (text plus per-letter `style`: `kBold` / `kItalic` / `kUnderline`; edit through its `insert`/`erase`/`replace`/`append`), `CharacterInfo`, `Document`, helpers | 923 |
 | document.cpp | element names, setters, UTF conversion, `dualSides` | 2207 |
 
 **Exports**:
@@ -186,7 +186,7 @@ Font: first installed of Courier Prime, Courier Final Draft, …, Nimbus Mono PS
 | settingsdialog.cpp | paged settings: language, reopen last, theme, interface font/size, conventions, page font, scene numbers, autosave, backups | 1702 |
 | synopsisdialog.cpp | scene synopsis: heading, page, length, cast, word count, Ctrl+Enter | — |
 | dictionarydialog.cpp | the script dictionary word list | — |
-| spellfixdialog.cpp | confirmation for Edit › Correct Spelling: every change with its count, words without a suggestion | — |
+| spellfixdialog.cpp | Edit › Correct Spelling: one row per misspelled word (check to fix, Add to Dictionary), story words unchecked, Portuguese/English switch | — |
 
 Dialogs read the editor via `const Editor&` and expose getters; `MainWindow` applies results.
 

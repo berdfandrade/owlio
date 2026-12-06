@@ -34,6 +34,7 @@ It also follows the keyboard-first flow screenwriters know from tools like Final
 - **Smart element flow**: Enter after a character name starts dialogue, Enter after dialogue starts the next character, and Tab turns an empty action line into a character cue. Ctrl+1 to Ctrl+6 pick an element directly.
 - **Autocomplete**: suggests character names (most frequent first), locations already used, times of day, extensions such as (V.O.) and (O.S.), and common transitions. Accept with Tab, Enter or →. Suggestions follow the script conventions you pick in Settings: English (DAY, NIGHT, CUT TO:) or Portuguese (DIA, NOITE, CORTA PARA:).
 - **Dual dialogue**: put two speeches side by side when characters talk at the same time. Place the cursor in either speech and use Format → Dual Dialogue (Ctrl+Shift+D). It is saved as `^` in Fountain and as `<DualDialogue>` in Final Draft files.
+- **Bold, italic and underline**: select text and press Ctrl+B, Ctrl+I or Ctrl+U (Format menu or toolbar); with nothing selected, it applies to what you type next. Saved as `**bold**`, `*italic*` and `_underline_` in Fountain, and as `Style="Bold"` / `"Italic"` / `"Underline"` in Final Draft files, and kept in the PDF.
 - Parentheticals get their parentheses automatically, and full Unicode support covers accented input.
 
 ### Pages and pagination
@@ -116,7 +117,7 @@ It also follows the keyboard-first flow screenwriters know from tools like Final
 - **Renaming** a character on the sheet updates every cue in the script and keeps extensions such as (V.O.). One Ctrl+Z undoes it.
 - **Characters window** (Document → Characters): an editable table of the whole cast with role, age, occupation, speeches, scenes and words. Search, add characters, open a sheet, create an avatar, upload a photo or jump to a character's first line. Renaming a character there updates every cue, the sheet and the relationship map, and merging two names asks first.
 - **Avatar creator**: build a detailed pixel-art portrait for any character on a 64×64 grid, with curved shapes and six shades per color. Pick a body type, then head shape, skin, details, eyes, eyebrows, nose, mouth, 31 hairstyles, facial hair, glasses, hats, clothes, accessories and background, each with color choices. It has undo and redo, a Random button and Reset.
-- The Characters panel has two buttons in its header: one opens the Characters window, the other hides the panel (View → Characters brings it back).
+- The Characters panel has three buttons in its header: the eye hides or shows the character photos in the list, one opens the Characters window, and the last hides the panel (View → Characters brings it back).
 - Photos show up in the side panel and on the index cards. Sheets and photos are stored inside the `.fountain` file in a comment block that other Fountain apps ignore, so a script stays a single portable file.
 
 <p align="center">
@@ -137,7 +138,7 @@ It also follows the keyboard-first flow screenwriters know from tools like Final
 - Side panels list scenes (with page and cast) and characters (with line counts). The sidebar button at the left of the toolbar (Ctrl+\\) hides or shows them both.
 - Find and replace, unlimited undo and redo, and zoom.
 - **US Letter or A4** (Settings › Script › Page). A4 keeps the same margins and line width and fits 4 more lines per page; the screen, the PDF and the printout all follow the choice.
-- **Spell check** as you type, in Brazilian Portuguese or English, picked automatically from the words of the script (or fixed in Settings › Script): unknown words get a red wavy underline on screen, never in the PDF. Character names are never marked. Right-click a word for suggestions, or to add it to the **script dictionary** (Edit › Script Dictionary), which is saved inside the script. **Edit › Correct Spelling** (F7, or the button in the toolbar) lists every marked word with its correction and, once you confirm, fixes them all at once; one Ctrl+Z undoes it. Turn spell check off in Settings › Script.
+- **Spell check** as you type, in Brazilian Portuguese or English, picked automatically from the words of the script (or fixed in Settings › Script): unknown words get a red wavy underline on screen, never in the PDF. Character names are never marked. Right-click a word for suggestions, or to add it to the **script dictionary** (Edit › Script Dictionary), which is saved inside the script. **Edit › Correct Spelling** (F7, or the button in the toolbar) lists every marked word with its correction: uncheck a word to leave it, or send it to the script dictionary with **Add to Dictionary**. Words that look like part of the story (in capitals, or capitalized mid-sentence) start unchecked, and you can switch between the Portuguese and English dictionaries right there. Once you confirm, the checked words are fixed at once; one Ctrl+Z undoes it. Turn spell check off in Settings › Script.
 
 <p align="center">
   <img src="docs/screenshots/settings.webp" width="49%" alt="Settings: script conventions, spelling and page font">

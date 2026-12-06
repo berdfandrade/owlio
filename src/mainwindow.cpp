@@ -208,9 +208,27 @@ MainWindow::MainWindow() {
 
     // Painel de personagens.
     charList_ = new QListWidget;
-    charList_->setItemDelegate(new CardDelegate(CardDelegate::Character, charList_));
+    auto* charDelegate = new CardDelegate(CardDelegate::Character, charList_);
+    charList_->setItemDelegate(charDelegate);
     QDockWidget* charDock = makeDock(tr("Characters"), "characters", charList_);
     addDockWidget(Qt::LeftDockWidgetArea, charDock);
+    // O olho mostra ou esconde as fotos (e as iniciais) da lista; a escolha fica nas configurações.
+    QToolButton* avatarsButton = addDockButton(charDock, "olho", QString());
+    avatarsButton->setAccessibleName(tr("Character photos"));
+    auto showAvatars = [this, charDelegate, avatarsButton](bool on) {
+        charDelegate->setShowAvatars(on);
+        avatarsButton->setProperty("icone", on ? "olho" : "olho-fechado");
+        avatarsButton->setIcon(ThemeManager::instance().icon(on ? "olho" : "olho-fechado",
+                                                             ThemeManager::instance().colors().muted));
+        avatarsButton->setToolTip(on ? tr("Hide character photos") : tr("Show character photos"));
+        charList_->viewport()->update();
+    };
+    showAvatars(QSettings().value("showAvatars", true).toBool());
+    connect(avatarsButton, &QToolButton::clicked, this, [charDelegate, showAvatars] {
+        const bool on = !charDelegate->showAvatars();
+        QSettings().setValue("showAvatars", on);
+        showAvatars(on);
+    });
     // O escritor não olha a lista o tempo todo: dá para escondê-la (Exibir › Personagens traz de volta).
     connect(addDockButton(charDock, "configuracoes", tr("Manage Characters")), &QToolButton::clicked, this,
             &MainWindow::showCast);
@@ -426,6 +444,20 @@ void MainWindow::buildActions() {
         elementActions_.append(a);
     }
     fmt->addSeparator();
+    boldAct_ = iconAction(fmt->addAction(tr("&Bold"), this, [this] { view_->toggleStyle(kBold); }), "negrito");
+    boldAct_->setShortcut(QKeySequence::Bold);
+    boldAct_->setCheckable(true);
+    boldAct_->setObjectName("negrito");
+    italicAct_ = iconAction(fmt->addAction(tr("&Italic"), this, [this] { view_->toggleStyle(kItalic); }), "italico");
+    italicAct_->setShortcut(QKeySequence::Italic);
+    italicAct_->setCheckable(true);
+    italicAct_->setObjectName("italico");
+    underlineAct_ = iconAction(fmt->addAction(tr("&Underline"), this, [this] { view_->toggleStyle(kUnderline); }),
+                               "sublinhado");
+    underlineAct_->setShortcut(QKeySequence::Underline);
+    underlineAct_->setCheckable(true);
+    underlineAct_->setObjectName("sublinhado");
+    fmt->addSeparator();
     dualAct_ = iconAction(fmt->addAction(tr("&Dual Dialogue"), this, [this] {
         if (!view_->toggleDualDialogue())
             statusBar()->showMessage(tr("Dual dialogue needs two speeches in a row: put the cursor in one of them."),
@@ -580,6 +612,9 @@ void MainWindow::buildActions() {
     tip(redoAct_, tr("Redo"));
     tip(findAct, tr("Find and Replace"));
     tip(spellAct, tr("Correct every spelling mistake in the script"));
+    tip(boldAct_, tr("Bold"));
+    tip(italicAct_, tr("Italic"));
+    tip(underlineAct_, tr("Underline"));
     tip(sidebarAct_, tr("Show or hide the sidebar"));
     tb->addAction(sidebarAct_);
     tb->addSeparator();
@@ -607,6 +642,9 @@ void MainWindow::buildActions() {
     connect(elementCombo_, &QComboBox::activated, this,
             [this](int i) { view_->setElement(static_cast<Element>(i)); });
     elementComboAct_ = tb->addWidget(elementCombo_);
+    tb->addAction(boldAct_);
+    tb->addAction(italicAct_);
+    tb->addAction(underlineAct_);
 
     auto* spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -994,6 +1032,7 @@ void MainWindow::showShortcuts() {
     row(tr("Shift+Tab"), tr("Previous element"));
     row(tr("Enter on an empty line"), tr("Switches to Action (or Scene Heading)"));
     row("Ctrl+1 … Ctrl+6", tr("Scene Heading, Action, Character, Parenthetical, Dialogue, Transition"));
+    row("Ctrl+B / Ctrl+I / Ctrl+U", tr("Bold / italic / underline on the selection, or on what you type next"));
     row(tr("Tab / Enter / →"), tr("Accepts the grey suggestion (characters, locations, times of day, transitions)"));
     section(tr("General"));
     row("Ctrl+S / Ctrl+Shift+S", tr("Save / Save As (.fountain or .fdx)"));
@@ -1041,27 +1080,43 @@ void MainWindow::about() {
                            .arg(QApplication::applicationVersion(), qVersion()));
 }
 
-// Corrige de uma vez as palavras sublinhadas que têm sugestão, depois de o usuário confirmar a lista.
+// Corrige de uma vez as palavras sublinhadas que o usuário deixar marcadas na lista, e guarda no
+// dicionário do roteiro as que ele disser que são da história.
 void MainWindow::correctSpelling() {
     if (!QSettings().value("spellCheck", true).toBool()) {
         QMessageBox::information(this, tr("Correct Spelling"),
                                  tr("Spell check is off. Turn it on in Settings › Script to correct the script."));
         return;
     }
-    std::vector<std::u32string> unfixable;
-    const std::vector<Editor::TextFix> fixes = view_->speller().corrections(&unfixable);
-    if (fixes.empty()) {
-        QMessageBox::information(this, tr("Correct Spelling"),
-                                 unfixable.empty() ? tr("No spelling mistakes found.")
-                                                   : tr("The words still marked have no suggestion. Correct them by "
-                                                        "hand or add them to the Script Dictionary."));
+    Speller& speller = view_->speller();
+    const Speller::Language before = speller.language();
+    SpellFixDialog dlg(speller, this);
+    if (!dlg.hasWork()) {
+        QMessageBox::information(this, tr("Correct Spelling"), tr("No spelling mistakes found."));
         return;
     }
-    SpellFixDialog dlg(fixes, unfixable, this);
-    if (dlg.exec() != QDialog::Accepted) return;
-    const int done = editor_.applyFixes(fixes);
+    if (dlg.exec() != QDialog::Accepted) {
+        view_->setSpellLanguage(before);  // a troca de dicionário na janela só vale se confirmar
+        return;
+    }
+    // O dicionário escolhido na janela passa a valer para o sublinhado, como em Configurações.
+    if (speller.language() != before) {
+        const bool pt = speller.language() == Speller::Language::Portuguese;
+        QSettings().setValue("spellLanguage", pt ? "pt" : "en");
+        view_->setSpellLanguage(speller.language());
+    }
+    // Primeiro o dicionário, depois as trocas: o primeiro Ctrl+Z desfaz as correções.
+    const std::vector<std::u32string> words = dlg.dictionaryWords();
+    if (!words.empty()) {
+        std::vector<std::u32string> all = editor_.doc().dictionary;
+        all.insert(all.end(), words.begin(), words.end());
+        editor_.setCustomWords(all);
+    }
+    const int done = editor_.applyFixes(dlg.fixes());
     view_->refreshAfterExternalEdit();
-    statusBar()->showMessage(tr("%n word(s) corrected. Ctrl+Z undoes it.", "", done), 5000);
+    statusBar()->showMessage(done ? tr("%n word(s) corrected. Ctrl+Z undoes it.", "", done)
+                                  : tr("%n word(s) added to the Script Dictionary.", "", static_cast<int>(words.size())),
+                             5000);
 }
 
 void MainWindow::showDictionary() {
@@ -1267,6 +1322,10 @@ void MainWindow::onCursorMoved() {
     elementCombo_->setCurrentIndex(el);
     for (int i = 0; i < elementActions_.size(); ++i) elementActions_[i]->setChecked(i == el);
     if (dualAct_) dualAct_->setChecked(editor_.isDualDialogue());
+    const unsigned char style = editor_.currentStyle();
+    boldAct_->setChecked(style & kBold);
+    italicAct_->setChecked(style & kItalic);
+    underlineAct_->setChecked(style & kUnderline);
     undoAct_->setEnabled(editor_.canUndo());
     redoAct_->setEnabled(editor_.canRedo());
 

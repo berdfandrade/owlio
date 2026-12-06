@@ -37,7 +37,7 @@ public:
     static QString fontFamily();
     static QString defaultFontFamily();
     static void setPreferredFontFamily(const QString& family);  // vazio = automática
-    QRawFont rawFont(double ppi);
+    QRawFont rawFont(double ppi, unsigned char style = 0);  // style: kBold | kItalic
 
     void paintPage(QPainter& p, int page, QPointF origin, double ppi, const Extras& ex);
     void paintTitlePage(QPainter& p, QPointF origin, double ppi);
