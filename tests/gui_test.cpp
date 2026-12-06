@@ -38,6 +38,9 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QAction>
+#include <QMessageBox>
+#include <QSettings>
 #include <QTimer>
 #include <QTranslator>
 
@@ -992,6 +995,72 @@ int main(int argc, char* argv[]) {
         QApplication::sendEvent(&w, &other);
         CHECK(!other.isAccepted());
         QFile::remove(dropped);
+    }
+
+    // ---- Botão "Corrigir ortografia": pergunta antes, corrige tudo de uma vez, um Ctrl+Z desfaz.
+    {
+        auto* fixAct = w.findChild<QAction*>("corrigirOrtografia");
+        CHECK(fixAct && fixAct->shortcut() == QKeySequence(Qt::Key_F7));
+        // Clica no botão e responde à janela que abrir; devolve o tipo de janela que apareceu.
+        auto pressFix = [&](bool accept) {
+            QString seen;
+            QTimer::singleShot(300, &w, [&] {
+                QWidget* d = QApplication::activeModalWidget();
+                if (auto* fix = qobject_cast<SpellFixDialog*>(d)) {
+                    seen = "fix";
+                    accept ? fix->accept() : fix->reject();
+                } else if (auto* box = qobject_cast<QMessageBox*>(d)) {
+                    seen = box->text();
+                    box->accept();
+                }
+            });
+            fixAct->trigger();
+            QTest::qWait(50);
+            return seen;
+        };
+
+        const QString file = QDir::temp().filePath("owlio-fixall.fountain");
+        QFile f(file);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write("INT. KWYJIBO DINER - NIGHT\n\nHelena wakls in. She wakls back with the tiket.\n\n"
+                    "HELENA\nOne tiket, please.\n");
+            f.close();
+        }
+        CHECK(w.openFile(file));
+        auto& ed = const_cast<Editor&>(w.editor());
+        ed.addCustomWord(U"Kwyjibo");  // palavra do dicionário do roteiro: nunca é "corrigida"
+        w.view()->refreshAfterExternalEdit();
+        const std::u32string action = ed.doc().paragraphs[1].text;
+        const std::u32string line = ed.doc().paragraphs[3].text;
+
+        // Cancelar não muda nada.
+        const int rev = ed.revision();
+        CHECK(pressFix(false) == "fix");
+        CHECK(ed.revision() == rev && ed.doc().paragraphs[1].text == action);
+
+        // Confirmar corrige todas as ocorrências, em todos os parágrafos, e deixa nomes e o dicionário em paz.
+        CHECK(pressFix(true) == "fix");
+        CHECK(ed.doc().paragraphs[1].text == U"Helena walks in. She walks back with the ticket.");
+        CHECK(ed.doc().paragraphs[3].text == U"One ticket, please.");
+        CHECK(ed.doc().paragraphs[0].text == U"INT. KWYJIBO DINER - NIGHT");
+        CHECK(w.view()->speller().corrections().empty());
+
+        // Sem mais nada a corrigir, o botão só avisa.
+        CHECK(pressFix(true) == QApplication::translate("MainWindow", "No spelling mistakes found."));
+
+        // Um Ctrl+Z desfaz a correção inteira.
+        ed.undo();
+        CHECK(ed.doc().paragraphs[1].text == action && ed.doc().paragraphs[3].text == line);
+
+        // Com o corretor desligado, o botão explica onde ligar e não mexe no texto.
+        QSettings().setValue("spellCheck", false);
+        CHECK(pressFix(true) == QApplication::translate(
+                                   "MainWindow", "Spell check is off. Turn it on in Settings › Script to correct the script."));
+        CHECK(ed.doc().paragraphs[1].text == action);
+        QSettings().remove("spellCheck");
+
+        ed.markSaved();
+        QFile::remove(file);
     }
 
     // ---- Papel A4: a página na tela fica mais estreita e mais alta.
